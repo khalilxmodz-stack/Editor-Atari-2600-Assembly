@@ -28,7 +28,7 @@ jobs:
           make -C /tmp/stella2014 -j2 platform=armv7 \
             CC="$NDK_BIN/armv7a-linux-androideabi23-clang" \
             CXX="$NDK_BIN/armv7a-linux-androideabi23-clang++" \
-            AR="$NDK_BIN/llvm-ar" CFLAGS="-O2 -fPIC" CXXFLAGS="-O2 -fPIC -std=gnu++11"
+            AR="$NDK_BIN/llvm-ar" CFLAGS="-fPIC -std=gnu11" CXXFLAGS="-fPIC -std=gnu++11"
           cp /tmp/stella2014/stella2014_libretro.so app/src/main/jniLibs/armeabi-v7a/libstella2014_libretro.so
           make -C /tmp/stella2014 clean
           make -C /tmp/stella2014 -j2 platform=unix \
