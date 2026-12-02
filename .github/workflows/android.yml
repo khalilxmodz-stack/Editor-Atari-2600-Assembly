@@ -45,6 +45,12 @@ jobs:
           make -C /tmp/dasm-smoke/src -j2
           /tmp/dasm-smoke/src/dasm examples/hello-atari.asm -f3 -o/tmp/kix-hello.bin -Iapp/src/main/assets/includes
           test "$(stat -c%s /tmp/kix-hello.bin)" -eq 4096
+      - name: Run the generated ROM in Stella and verify video and audio
+        run: |
+          make -C /tmp/stella2014 clean
+          make -C /tmp/stella2014 -j2 platform=unix
+          g++ -std=c++17 -Iapp/src/main/cpp tools/stella_smoke.cpp -ldl -o /tmp/stella-smoke
+          /tmp/stella-smoke /tmp/stella2014/stella2014_libretro.so /tmp/kix-hello.bin
       - name: Install Gradle 8.9
         run: |
           curl -L https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle.zip
