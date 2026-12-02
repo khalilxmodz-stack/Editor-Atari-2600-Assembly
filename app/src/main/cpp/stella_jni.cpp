@@ -46,6 +46,7 @@ static std::vector<int16_t> g_audio;
 static unsigned g_width = 0;
 static unsigned g_height = 0;
 static unsigned g_sample_rate = 31400;
+static retro_pixel_format g_pixel_format = RETRO_PIXEL_FORMAT_XRGB8888;
 static uint16_t g_buttons[2] = {0, 0};
 static std::string g_system_dir;
 static std::string g_save_dir;
@@ -53,8 +54,15 @@ static const char *g_variable_value = "standard";
 
 static bool environment_cb(unsigned cmd, void *data) {
     switch (cmd) {
-        case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
-            return data && *static_cast<retro_pixel_format *>(data) == RETRO_PIXEL_FORMAT_XRGB8888;
+        case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT: {
+            if (!data) return false;
+            const retro_pixel_format requested = *static_cast<retro_pixel_format *>(data);
+            if (requested != RETRO_PIXEL_FORMAT_0RGB1555 &&
+                requested != RETRO_PIXEL_FORMAT_XRGB8888 &&
+                requested != RETRO_PIXEL_FORMAT_RGB565) return false;
+            g_pixel_format = requested;
+            return true;
+        }
         case RETRO_ENVIRONMENT_GET_CAN_DUPE:
             if (data) *static_cast<bool *>(data) = true;
             return true;
@@ -110,9 +118,28 @@ static void video_cb(const void *data, unsigned width, unsigned height, size_t p
     g_frame.resize(static_cast<size_t>(width) * height);
     const auto *bytes = static_cast<const uint8_t *>(data);
     for (unsigned y = 0; y < height; ++y) {
-        const auto *row = reinterpret_cast<const uint32_t *>(bytes + y * pitch);
-        for (unsigned x = 0; x < width; ++x)
-            g_frame[static_cast<size_t>(y) * width + x] = 0xff000000u | (row[x] & 0x00ffffffu);
+        for (unsigned x = 0; x < width; ++x) {
+            uint32_t color = 0xff000000u;
+            if (g_pixel_format == RETRO_PIXEL_FORMAT_XRGB8888) {
+                const auto *row = reinterpret_cast<const uint32_t *>(bytes + y * pitch);
+                color |= row[x] & 0x00ffffffu;
+            } else {
+                const auto *row = reinterpret_cast<const uint16_t *>(bytes + y * pitch);
+                const uint16_t value = row[x];
+                if (g_pixel_format == RETRO_PIXEL_FORMAT_RGB565) {
+                    const uint32_t red = ((value >> 11) & 0x1f) * 255 / 31;
+                    const uint32_t green = ((value >> 5) & 0x3f) * 255 / 63;
+                    const uint32_t blue = (value & 0x1f) * 255 / 31;
+                    color |= (red << 16) | (green << 8) | blue;
+                } else {
+                    const uint32_t red = ((value >> 10) & 0x1f) * 255 / 31;
+                    const uint32_t green = ((value >> 5) & 0x1f) * 255 / 31;
+                    const uint32_t blue = (value & 0x1f) * 255 / 31;
+                    color |= (red << 16) | (green << 8) | blue;
+                }
+            }
+            g_frame[static_cast<size_t>(y) * width + x] = color;
+        }
     }
 }
 
