@@ -1,6 +1,8 @@
 package com.kix.atari
 
 import android.app.Activity
+import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -20,14 +22,15 @@ import android.widget.ScrollView
 import android.widget.TextView
 import java.io.File
 
-class MainActivity : Activity() {
-    private lateinit var editor: EditText
-    private lateinit var console: TextView
-    private lateinit var video: ImageView
-    private val frameHandler = Handler(Looper.getMainLooper())
-    private var emulatorRunning = false
+open class MainActivity : Activity() {
+    protected lateinit var console: TextView
+    protected lateinit var video: ImageView
+    protected val frameHandler = Handler(Looper.getMainLooper())
+    protected var emulatorRunning = false
+    private var nativeSessionActive = false
     private var audioTrack: AudioTrack? = null
     private var frameBitmap: Bitmap? = null
+    private lateinit var editor: EditText
 
     private val sample = """; KIX Atari Studio - frame-timed color and TIA audio demo
         processor 6502
@@ -98,7 +101,7 @@ Overscan:
                 if (frame != null && frame.size > 2) {
                     val width = frame[0]
                     val height = frame[1]
-                    if (width in 1..640 && height in 1..400 && frame.size >= 2 + width * height) {
+                    if (width in 1..640 && height in 1..400 && frame.size == 2 + width * height) {
                         var bitmap = frameBitmap
                         if (bitmap == null || bitmap.width != width || bitmap.height != height) {
                             bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -106,14 +109,13 @@ Overscan:
                             video.setImageBitmap(bitmap)
                         }
                         bitmap.setPixels(frame, 2, width, 0, 0, width, height)
+                        video.invalidate()
                     }
                 }
                 val audio = stellaAudio()
-                if (audio.isNotEmpty()) {
-                    audioTrack?.write(audio, 0, audio.size, AudioTrack.WRITE_NON_BLOCKING)
-                }
+                if (audio.isNotEmpty()) audioTrack?.write(audio, 0, audio.size, AudioTrack.WRITE_NON_BLOCKING)
             } catch (e: Throwable) {
-                log("STELLA RUNTIME ERROR: " + e.message)
+                log("STELLA ERROR: " + e.javaClass.simpleName + ": " + e.message)
                 stopEmulator()
                 return
             }
@@ -123,31 +125,37 @@ Overscan:
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        window.statusBarColor = Color.rgb(12, 16, 24)
+        window.navigationBarColor = Color.rgb(12, 16, 24)
+        loadNativeEngines()
+        if (this::class.java == MainActivity::class.java) showEditorScreen()
+    }
+
+    private fun loadNativeEngines() {
         try {
             System.loadLibrary("dasmbridge")
             System.loadLibrary("stella_frontend")
         } catch (e: UnsatisfiedLinkError) {
-            android.util.Log.e("KIX", "Native engine library unavailable", e)
+            android.util.Log.e("KIX", "Could not load native engines", e)
         }
-        window.statusBarColor = Color.rgb(12, 16, 24)
-        window.navigationBarColor = Color.rgb(12, 16, 24)
+    }
 
+    private fun showEditorScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(10, 8, 10, 8)
+            setPadding(12, 8, 12, 8)
             setBackgroundColor(Color.rgb(12, 16, 24))
         }
-        root.addView(label("KIX ATARI STUDIO / 6502 ASSEMBLY", 17, Color.rgb(100, 210, 255)),
-            LinearLayout.LayoutParams(-1, 42))
+        root.addView(TextView(this).apply {
+            text = "KIX ATARI STUDIO     /     6502 ASSEMBLY"
+            textSize = 17f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.rgb(100, 210, 255))
+            gravity = Gravity.CENTER_VERTICAL
+        }, LinearLayout.LayoutParams(-1, 42))
 
-        val toolbar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        toolbar.addView(button("BUILD + RUN") { buildRom() })
-        toolbar.addView(button("SAMPLE") { editor.setText(sample); log("Sample source loaded.") })
-        toolbar.addView(button("CLEAR") { editor.setText("") })
-        toolbar.addView(button("RESET") { if (emulatorRunning) stellaReset() })
-        root.addView(toolbar, LinearLayout.LayoutParams(-1, 48))
-
-        val content = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val body = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         editor = EditText(this).apply {
             setText(sample)
             setTextColor(Color.rgb(225, 232, 242))
@@ -158,87 +166,154 @@ Overscan:
             gravity = Gravity.TOP or Gravity.START
             setPadding(12, 12, 12, 12)
             setHorizontallyScrolling(true)
+            isSingleLine = false
         }
-        content.addView(ScrollView(this).apply { addView(editor) },
-            LinearLayout.LayoutParams(0, -1, 6f))
+        body.addView(ScrollView(this).apply { addView(editor) }, LinearLayout.LayoutParams(0, -1, 7f))
 
-        val right = LinearLayout(this).apply {
+        val side = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(10, 0, 0, 0)
+            gravity = Gravity.TOP
+            setPadding(12, 0, 0, 0)
+        }
+        side.addView(actionButton("BUILD + RUN", Color.rgb(0, 135, 190)) { buildRom() },
+            LinearLayout.LayoutParams(-1, 58))
+        side.addView(actionButton("LOAD SAMPLE", Color.rgb(42, 58, 78)) {
+            editor.setText(sample)
+            log("Sample source loaded.")
+        }, LinearLayout.LayoutParams(-1, 48))
+        side.addView(actionButton("CLEAR EDITOR", Color.rgb(42, 58, 78)) {
+            editor.setText("")
+        }, LinearLayout.LayoutParams(-1, 48))
+        side.addView(TextView(this).apply {
+            text = "BUILD CONSOLE"
+            textSize = 12f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.rgb(100, 210, 255))
+            gravity = Gravity.CENTER_VERTICAL
+        }, LinearLayout.LayoutParams(-1, 34))
+        console = TextView(this).apply {
+            text = "Ready. Write 6502 Assembly, then press BUILD + RUN."
+            textSize = 11f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.LTGRAY)
+            setPadding(9, 9, 9, 9)
+            setBackgroundColor(Color.rgb(20, 28, 41))
+        }
+        side.addView(ScrollView(this).apply { addView(console) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        body.addView(side, LinearLayout.LayoutParams(0, -1, 3f))
+        root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
+    }
+
+    protected fun showGameScreen() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(8, 6, 8, 6)
+            setBackgroundColor(Color.BLACK)
+        }
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        top.addView(actionButton("BACK TO EDITOR", Color.rgb(42, 58, 78)) { finish() },
+            LinearLayout.LayoutParams(-2, 42))
+        top.addView(TextView(this).apply {
+            text = "  ATARI 2600  /  STELLA"
+            textSize = 14f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.rgb(100, 210, 255))
+            gravity = Gravity.CENTER_VERTICAL
+        }, LinearLayout.LayoutParams(0, 42, 1f))
+        top.addView(actionButton("RESET", Color.rgb(42, 58, 78)) {
+            try { stellaReset() } catch (e: Throwable) { log("RESET ERROR: " + e.message) }
+        }, LinearLayout.LayoutParams(-2, 42))
+        root.addView(top, LinearLayout.LayoutParams(-1, 44))
+
+        val playArea = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
         }
         video = ImageView(this).apply {
             setBackgroundColor(Color.BLACK)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "Atari 2600 Stella video output"
+            adjustViewBounds = true
+            contentDescription = "Atari 2600 game screen"
         }
-        right.addView(video, LinearLayout.LayoutParams(-1, 0, 1f))
+        playArea.addView(video, LinearLayout.LayoutParams(0, -1, 7f))
 
-        val controls = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        addControl(controls, "LEFT", RETRO_LEFT)
-        addControl(controls, "UP", RETRO_UP)
-        addControl(controls, "DOWN", RETRO_DOWN)
-        addControl(controls, "RIGHT", RETRO_RIGHT)
-        addControl(controls, "FIRE", RETRO_B)
-        right.addView(controls, LinearLayout.LayoutParams(-1, 42))
-        right.addView(label("STELLA / DASM CONSOLE", 12, Color.rgb(100, 210, 255)),
-            LinearLayout.LayoutParams(-1, 26))
-
-        console = label("DASM and Stella native engines loading…", 11, Color.LTGRAY).apply {
-            setPadding(8, 8, 8, 8)
-            setBackgroundColor(Color.rgb(20, 28, 41))
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(10, 4, 4, 4)
         }
-        right.addView(ScrollView(this).apply { addView(console) },
-            LinearLayout.LayoutParams(-1, 104))
-        content.addView(right, LinearLayout.LayoutParams(0, -1, 4f))
-        root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+        val dpad = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+        val upRow = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        upRow.addView(controlButton("UP", RETRO_UP))
+        val middleRow = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        middleRow.addView(controlButton("LEFT", RETRO_LEFT))
+        middleRow.addView(controlButton("DOWN", RETRO_DOWN))
+        middleRow.addView(controlButton("RIGHT", RETRO_RIGHT))
+        dpad.addView(upRow, LinearLayout.LayoutParams(-1, 58))
+        dpad.addView(middleRow, LinearLayout.LayoutParams(-1, 58))
+        controls.addView(dpad)
+        controls.addView(controlButton("FIRE", RETRO_B, 94, 68), LinearLayout.LayoutParams(-1, 76))
+        playArea.addView(controls, LinearLayout.LayoutParams(0, -1, 3f))
+        root.addView(playArea, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        console = TextView(this).apply {
+            text = "Starting Stella…"
+            textSize = 10f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.LTGRAY)
+            setPadding(5, 3, 5, 3)
+        }
+        root.addView(console, LinearLayout.LayoutParams(-1, 24))
         setContentView(root)
-        log("Ready. BUILD + RUN assembles with DASM, then loads the ROM in Stella.")
     }
 
-    private fun addControl(parent: LinearLayout, title: String, id: Int) {
-        val control = Button(this).apply {
-            text = title
-            textSize = 8f
-            isAllCaps = false
-            setOnTouchListener { _, event ->
-                when (event.action) {
-                    MotionEvent.ACTION_DOWN -> stellaSetInput(id, true)
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> stellaSetInput(id, false)
-                }
-                true
-            }
-        }
-        parent.addView(control, LinearLayout.LayoutParams(0, -1, 1f))
+    private fun actionButton(title: String, color: Int, action: () -> Unit) = Button(this).apply {
+        text = title
+        textSize = 11f
+        isAllCaps = false
+        setTextColor(Color.WHITE)
+        setBackgroundColor(color)
+        setOnClickListener { action() }
     }
 
-    private fun label(value: String, size: Int, color: Int) = TextView(this).apply {
-        text = value
-        textSize = size.toFloat()
-        typeface = Typeface.MONOSPACE
-        setTextColor(color)
-    }
-
-    private fun button(value: String, action: () -> Unit) = Button(this).apply {
-        text = value
+    private fun controlButton(title: String, id: Int, width: Int = 64, height: Int = 54) = Button(this).apply {
+        text = title
         textSize = 10f
         isAllCaps = false
-        setOnClickListener { action() }
+        setTextColor(Color.WHITE)
+        setBackgroundColor(Color.rgb(44, 54, 70))
+        setOnTouchListener { _, event ->
+            try {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> stellaSetInput(id, true)
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL ->
+                        stellaSetInput(id, false)
+                }
+            } catch (e: Throwable) {
+                log("INPUT ERROR: " + e.message)
+            }
+            true
+        }
+        layoutParams = LinearLayout.LayoutParams(width, height).apply { setMargins(3, 3, 3, 3) }
     }
 
     private fun buildRom() {
         val source = editor.text.toString()
         if (source.isBlank()) {
-            log("ERROR: source is empty.")
+            log("ERROR: Assembly source is empty.")
             return
         }
+        log("Building ROM with DASM…")
         Thread {
             try {
                 val work = File(filesDir, "dasm-work").apply { mkdirs() }
                 val includes = File(work, "includes").apply { mkdirs() }
-                assets.open("includes/vcs.h").use { inputStream ->
-                    File(includes, "vcs.h").outputStream().use { outputStream ->
-                        inputStream.copyTo(outputStream)
-                    }
+                assets.open("includes/vcs.h").use { input ->
+                    File(includes, "vcs.h").outputStream().use { output -> input.copyTo(output) }
                 }
                 val input = File(work, "main.asm")
                 val output = File(work, "game.bin")
@@ -246,65 +321,86 @@ Overscan:
                 input.writeText(source)
                 output.delete()
                 listing.delete()
-                val result = assembleNative(input.absolutePath, output.absolutePath,
-                    listing.absolutePath, includes.absolutePath)
+                val result = assembleNative(input.absolutePath, output.absolutePath, listing.absolutePath, includes.absolutePath)
                 runOnUiThread {
                     if (result == 0 && output.exists() && output.length() in 2048L..65536L) {
-                        log("DASM assembled ROM: " + output.length() + " bytes. Starting Stella…")
-                        startEmulator(output)
+                        log("DASM OK: " + output.length() + " bytes. Opening Atari screen…")
+                        startActivity(Intent(this, GameActivity::class.java).putExtra(EXTRA_ROM_PATH, output.absolutePath))
                     } else {
-                        val detail = if (listing.exists()) listing.readText().takeLast(5000)
-                            else "No listing generated."
-                        log("DASM failed (exit=" + result + ").\n" + detail)
+                        val details = if (listing.exists()) listing.readText().takeLast(3500) else "DASM did not create a listing."
+                        log("DASM ERROR (code " + result + ")\n" + details)
                     }
                 }
             } catch (e: Throwable) {
-                runOnUiThread { log("BUILD ERROR: " + e.message) }
+                runOnUiThread {
+                    log("BUILD ERROR: " + e.javaClass.simpleName + ": " + e.message)
+                    android.util.Log.e("KIX", "DASM build failed", e)
+                }
             }
         }.start()
     }
 
-    private fun startEmulator(rom: File) {
+    protected fun startEmulator(rom: File) {
         stopEmulator()
+        if (!rom.exists() || rom.length() < 2048L) {
+            log("ROM file is missing or too small.")
+            return
+        }
         val core = File(applicationInfo.nativeLibraryDir, "libstella2014_libretro.so")
         if (!core.exists()) {
-            log("ROM built successfully, but Stella core is missing from this APK.")
+            log("Stella core is missing: " + core.absolutePath)
             return
         }
         val loaded = try {
             stellaStart(core.absolutePath, rom.absolutePath, filesDir.absolutePath)
         } catch (e: Throwable) {
-            log("Stella load error: " + e.message)
+            log("STELLA LOAD ERROR: " + e.javaClass.simpleName + ": " + e.message)
+            android.util.Log.e("KIX", "Stella failed to start", e)
             false
         }
         if (!loaded) {
-            log("ROM built, but Stella could not load it. Check ROM format and core logs.")
+            log("Stella could not load this ROM. See Android log KIX for details.")
             return
         }
-        val rate = stellaAudioRate().coerceIn(8000, 96000)
-        val minBuffer = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO,
-            AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(rate / 4)
-        audioTrack = AudioTrack(AudioManager.STREAM_MUSIC, rate, AudioFormat.CHANNEL_OUT_STEREO,
-            AudioFormat.ENCODING_PCM_16BIT, minBuffer, AudioTrack.MODE_STREAM).also { it.play() }
-        emulatorRunning = true
-        frameHandler.post(frameTicker)
-        log("DASM ROM loaded in Stella. Video and audio emulation running at " + rate + " Hz.")
+        nativeSessionActive = true
+        try {
+            val rate = stellaAudioRate().coerceIn(8000, 96000)
+            val minBuffer = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
+            val bufferBytes = if (minBuffer > 0) maxOf(minBuffer, rate / 2) else rate
+            audioTrack = AudioTrack(AudioManager.STREAM_MUSIC, rate, AudioFormat.CHANNEL_OUT_STEREO,
+                AudioFormat.ENCODING_PCM_16BIT, bufferBytes, AudioTrack.MODE_STREAM).also { track ->
+                if (track.state == AudioTrack.STATE_INITIALIZED) track.play()
+                else throw IllegalStateException("Android AudioTrack initialization failed")
+            }
+            emulatorRunning = true
+            frameHandler.post(frameTicker)
+            log("RUNNING — Stella video and audio active.")
+        } catch (e: Throwable) {
+            log("AUDIO/VIDEO START ERROR: " + e.javaClass.simpleName + ": " + e.message)
+            stopEmulator()
+        }
     }
 
-    private fun stopEmulator() {
+    protected fun stopEmulator() {
         emulatorRunning = false
         frameHandler.removeCallbacks(frameTicker)
-        try { stellaStop() } catch (_: Throwable) {}
-        audioTrack?.pause()
-        audioTrack?.flush()
-        audioTrack?.release()
+        audioTrack?.let { track ->
+            try { track.pause(); track.flush(); track.release() } catch (_: Throwable) {}
+        }
         audioTrack = null
         frameBitmap = null
-        video.setImageDrawable(null)
+        if (::video.isInitialized) video.setImageDrawable(null)
+        if (nativeSessionActive) {
+            try { stellaStop() } catch (e: Throwable) {
+                android.util.Log.e("KIX", "Stella shutdown failed", e)
+            }
+            nativeSessionActive = false
+        }
     }
 
-    private fun log(message: String) {
-        console.text = message
+    protected fun log(message: String) {
+        if (::console.isInitialized) console.text = message
+        android.util.Log.i("KIX", message)
     }
 
     override fun onDestroy() {
@@ -313,10 +409,11 @@ Overscan:
     }
 
     companion object {
-        private const val RETRO_B = 0
-        private const val RETRO_UP = 4
-        private const val RETRO_DOWN = 5
-        private const val RETRO_LEFT = 6
-        private const val RETRO_RIGHT = 7
+        const val EXTRA_ROM_PATH = "com.kix.atari.ROM_PATH"
+        protected const val RETRO_B = 0
+        protected const val RETRO_UP = 4
+        protected const val RETRO_DOWN = 5
+        protected const val RETRO_LEFT = 6
+        protected const val RETRO_RIGHT = 7
     }
 }
