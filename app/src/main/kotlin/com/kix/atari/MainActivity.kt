@@ -552,7 +552,587 @@ MEMORY MAP / HARDWARE
 6507 CPU address space is 13-bit. The 2600 maps TIA, RIOT and cartridge
 through address decoding; mirrors mean the same hardware register can
 appear at multiple CPU addresses. The console has only 128 bytes of RAM.
-Use $80-$FF for variables in this editor's common RAM convention.
+Use ${'
+The cartridge ROM is mapped near the top of the CPU address space.
+Reset and interrupt vectors are stored at the end of the cartridge image.
+
+TIA REGISTER GROUPS
+Write registers control the video beam and audio chips. COLUBK is the
+background colour; COLUP0/COLUP1 are player colours; COLUPF is playfield.
+PF0/PF1/PF2 form the 20-bit playfield pattern, repeated or reflected by
+CTRLPF. GRP0/GRP1 hold 8-bit player graphics. NUSIZ controls copies
+and width. RESP0/RESP1 position players at the current horizontal beam.
+HMP0/HMP1 and HMOVE apply fine horizontal motion. ENAM0/ENAM1 enable
+missiles; ENABL enables the ball. CXCLR clears collision latches.
+
+JOYSTICK / SWITCHES
+SWCHA is the joystick port register. Direction bits are active-low:
+a pressed direction reads 0, a released direction reads 1. Mask a bit
+with AND and branch with BEQ/BNE. SWCHB contains console switches.
+INPT4/INPT5 are commonly used for fire-button inputs (hardware wiring
+and console variants matter). Always read the correct port and mask.
+
+RIOT TIMER
+Write a value to TIM1T, TIM8T, TIM64T or T1024T to start a countdown
+with a selected prescaler. Read INTIM for the current value. The timer
+can help schedule frame sections, but WSYNC is still useful for aligning
+the CPU with the end of a scanline. Avoid assuming desktop-style timers.
+
+ASSEMBLER DIRECTIVES
+processor 6502 selects instruction set. include inserts a header.
+ORG sets the assembly address. equ defines a constant address/value.
+.byte emits bytes; .word emits 16-bit values in little-endian order.
+.ds reserves storage. Labels end in a colon. DASM accepts hexadecimal
+with $ prefix and binary with % prefix. # means immediate addressing.
+Parentheses indicate indirect addressing where supported.
+
+CYCLE COUNTS / BRANCHES
+The 6507 runs at roughly 1.19 MHz on NTSC hardware. A scanline is
+76 CPU cycles. Most instructions take 2-6 cycles; indexed page crossing
+may add a cycle. A taken branch adds cycles, and crossing a page can add
+another. Keep timing-critical code short and verify on real hardware or
+a trusted emulator. A branch has a limited relative range (about -128
+to +127 bytes from the following instruction).
+
+DASM TIPS
+Initialize stack and decimal mode, use labels for branch targets, and
+keep branch targets in range. Use WSYNC to align scanlines. Put valid
+reset vectors at FFFC/FFFE in the CPU-visible cartridge mapping.
+Start with small ROM examples, then add graphics, input and sound one
+feature at a time. Save a known-good copy before major experiments.
+"""
+        val body=TextView(this).apply{text=guide.trimIndent();textSize=13f;typeface=Typeface.MONOSPACE;setTextColor(themeFg());setBackgroundColor(themePanel());setPadding(18,14,18,14)}
+        AlertDialog.Builder(this).setTitle("ATARI 2600 GUIDE").setView(ScrollView(this).apply{addView(body)}).setPositiveButton("CLOSE",null).show()
+    }
+
+    private inner class JoystickView(context: Context) : View(context) {
+        private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+            color = Color.rgb(105, 115, 130)
+        }
+        private val stickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(210, 45, 42)
+        }
+        private val capPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(235, 75, 65)
+        }
+        private var stickX = 0f
+        private var stickY = 0f
+        private var activeMask = 0
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val cx = width / 2f
+            val cy = height / 2f
+            val radius = minOf(width, height) * 0.37f
+            basePaint.color = Color.rgb(35, 42, 54)
+            canvas.drawCircle(cx, cy, radius + 13f, basePaint)
+            ringPaint.color = Color.rgb(100, 112, 128)
+            canvas.drawCircle(cx, cy, radius + 13f, ringPaint)
+            basePaint.color = Color.rgb(20, 25, 34)
+            canvas.drawCircle(cx, cy, radius * 0.72f, basePaint)
+            canvas.drawCircle(cx + stickX * radius * 0.62f, cy + stickY * radius * 0.62f,
+                radius * 0.36f, stickPaint)
+            canvas.drawCircle(cx + stickX * radius * 0.62f, cy + stickY * radius * 0.62f,
+                radius * 0.25f, capPaint)
+        }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                    val cx = width / 2f
+                    val cy = height / 2f
+                    val radius = minOf(width, height) * 0.37f
+                    val dx = (event.x - cx) / radius
+                    val dy = (event.y - cy) / radius
+                    val distance = kotlin.math.sqrt(dx * dx + dy * dy)
+                    val scale = if (distance > 1f) 1f / distance else 1f
+                    stickX = dx * scale
+                    stickY = dy * scale
+                    var nextMask = 0
+                    if (stickY < -0.28f) nextMask = nextMask or (1 shl RETRO_UP)
+                    if (stickY > 0.28f) nextMask = nextMask or (1 shl RETRO_DOWN)
+                    if (stickX < -0.28f) nextMask = nextMask or (1 shl RETRO_LEFT)
+                    if (stickX > 0.28f) nextMask = nextMask or (1 shl RETRO_RIGHT)
+                    updateDirections(nextMask)
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    stickX = 0f
+                    stickY = 0f
+                    updateDirections(0)
+                    invalidate()
+                    performClick()
+                    return true
+                }
+            }
+            return true
+        }
+
+        private fun updateDirections(nextMask: Int) {
+            val changed = activeMask xor nextMask
+            for (id in intArrayOf(RETRO_UP, RETRO_DOWN, RETRO_LEFT, RETRO_RIGHT)) {
+                if ((changed and (1 shl id)) != 0) {
+                    try { stellaSetInput(id, (nextMask and (1 shl id)) != 0) }
+                    catch (e: Throwable) { log("JOYSTICK ERROR: " + e.message) }
+                }
+            }
+            activeMask = nextMask
+        }
+
+        override fun performClick(): Boolean {
+            super.performClick()
+            return true
+        }
+    }
+
+    private fun actionButton(title: String, color: Int, action: () -> Unit) = Button(this).apply {
+        text = title
+        textSize = 11f
+        isAllCaps = false
+        setTextColor(Color.WHITE)
+        val border=Color.rgb((Color.red(color)+55).coerceAtMost(255),(Color.green(color)+55).coerceAtMost(255),(Color.blue(color)+55).coerceAtMost(255))
+        background=android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            setStroke((2*resources.displayMetrics.density).toInt().coerceAtLeast(2),border)
+            cornerRadius=5f*resources.displayMetrics.density
+        }
+        minHeight=(38*resources.displayMetrics.density).toInt()
+        setPadding(8,4,8,4)
+        setOnClickListener { action() }
+    }
+
+    private fun controlButton(title: String, id: Int, width: Int = 64, height: Int = 54) = Button(this).apply {
+        text = title
+        textSize = 10f
+        isAllCaps = false
+        setTextColor(Color.WHITE)
+        setBackgroundColor(Color.rgb(44, 54, 70))
+        setOnTouchListener { _, event ->
+            try {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> stellaSetInput(id, true)
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL ->
+                        stellaSetInput(id, false)
+                }
+            } catch (e: Throwable) {
+                log("INPUT ERROR: " + e.message)
+            }
+            true
+        }
+        layoutParams = LinearLayout.LayoutParams(width, height).apply { setMargins(3, 3, 3, 3) }
+    }
+
+    private fun buildRom() {
+        val source = editor.text.toString()
+        if (source.isBlank()) {
+            log("ERROR: Assembly source is empty.")
+            return
+        }
+        log("Building ROM with DASM…")
+        Thread {
+            try {
+                val work = File(filesDir, "dasm-work").apply { mkdirs() }
+                val includes = File(work, "includes").apply { mkdirs() }
+                assets.open("includes/vcs.h").use { input ->
+                    File(includes, "vcs.h").outputStream().use { output -> input.copyTo(output) }
+                }
+                val input = File(work, "main.asm")
+                val output = File(work, "game.bin")
+                val listing = File(work, "game.lst")
+                input.writeText(source)
+                output.delete()
+                listing.delete()
+                val result = assembleNative(input.absolutePath, output.absolutePath, listing.absolutePath, includes.absolutePath)
+                runOnUiThread {
+                    if (result == 0 && output.exists() && output.length() in 2048L..65536L) {
+                        log("DASM OK: " + output.length() + " bytes. Opening Atari screen…")
+                        startActivity(Intent(this, GameActivity::class.java).putExtra(EXTRA_ROM_PATH, output.absolutePath))
+                    } else {
+                        val details = if (listing.exists()) listing.readText().takeLast(3500) else "DASM did not create a listing."
+                        log("DASM ERROR (code " + result + ")\n" + details)
+                    }
+                }
+            } catch (e: Throwable) {
+                runOnUiThread {
+                    log("BUILD ERROR: " + e.javaClass.simpleName + ": " + e.message)
+                    android.util.Log.e("KIX", "DASM build failed", e)
+                }
+            }
+        }.start()
+    }
+
+    protected fun startEmulator(rom: File) {
+        stopEmulator()
+        if (!rom.exists() || rom.length() < 2048L) {
+            log("ROM file is missing or too small.")
+            return
+        }
+        val core = File(applicationInfo.nativeLibraryDir, "libstella2014_libretro.so")
+        if (!core.exists()) {
+            log("Stella core is missing: " + core.absolutePath)
+            return
+        }
+        val loaded = try {
+            stellaStart(core.absolutePath, rom.absolutePath, filesDir.absolutePath)
+        } catch (e: Throwable) {
+            log("STELLA LOAD ERROR: " + e.javaClass.simpleName + ": " + e.message)
+            android.util.Log.e("KIX", "Stella failed to start", e)
+            false
+        }
+        if (!loaded) {
+            log("Stella could not load this ROM. See Android log KIX for details.")
+            return
+        }
+        nativeSessionActive = true
+        try {
+            val rate = stellaAudioRate().coerceIn(8000, 96000)
+            val minBuffer = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
+            val bufferBytes = if (minBuffer > 0) maxOf(minBuffer, rate / 2) else rate
+            audioTrack = AudioTrack(AudioManager.STREAM_MUSIC, rate, AudioFormat.CHANNEL_OUT_STEREO,
+                AudioFormat.ENCODING_PCM_16BIT, bufferBytes, AudioTrack.MODE_STREAM).also { track ->
+                if (track.state == AudioTrack.STATE_INITIALIZED) track.play()
+                else throw IllegalStateException("Android AudioTrack initialization failed")
+            }
+            emulatorRunning = true
+            frameHandler.post(frameTicker)
+            log("RUNNING — Stella video and audio active.")
+        } catch (e: Throwable) {
+            log("AUDIO/VIDEO START ERROR: " + e.javaClass.simpleName + ": " + e.message)
+            stopEmulator()
+        }
+    }
+
+    protected fun stopEmulator() {
+        emulatorRunning = false
+        frameHandler.removeCallbacks(frameTicker)
+        audioTrack?.let { track ->
+            try { track.pause(); track.flush(); track.release() } catch (_: Throwable) {}
+        }
+        audioTrack = null
+        frameBitmap = null
+        if (::video.isInitialized) video.setImageDrawable(null)
+        if (nativeSessionActive) {
+            try { stellaStop() } catch (e: Throwable) {
+                android.util.Log.e("KIX", "Stella shutdown failed", e)
+            }
+            nativeSessionActive = false
+        }
+    }
+
+    protected fun log(message: String) {
+        if (::console.isInitialized) console.text = message
+        android.util.Log.i("KIX", message)
+    }
+
+    override fun onDestroy() {
+        stopEmulator()
+        super.onDestroy()
+    }
+
+    companion object {
+        const val EXTRA_ROM_PATH = "com.kix.atari.ROM_PATH"
+        private const val RETRO_B = 0
+        private const val RETRO_UP = 4
+        private const val RETRO_DOWN = 5
+        private const val RETRO_LEFT = 6
+        private const val RETRO_RIGHT = 7
+    }
+}
+}80-${'
+The cartridge ROM is mapped near the top of the CPU address space.
+Reset and interrupt vectors are stored at the end of the cartridge image.
+
+TIA REGISTER GROUPS
+Write registers control the video beam and audio chips. COLUBK is the
+background colour; COLUP0/COLUP1 are player colours; COLUPF is playfield.
+PF0/PF1/PF2 form the 20-bit playfield pattern, repeated or reflected by
+CTRLPF. GRP0/GRP1 hold 8-bit player graphics. NUSIZ controls copies
+and width. RESP0/RESP1 position players at the current horizontal beam.
+HMP0/HMP1 and HMOVE apply fine horizontal motion. ENAM0/ENAM1 enable
+missiles; ENABL enables the ball. CXCLR clears collision latches.
+
+JOYSTICK / SWITCHES
+SWCHA is the joystick port register. Direction bits are active-low:
+a pressed direction reads 0, a released direction reads 1. Mask a bit
+with AND and branch with BEQ/BNE. SWCHB contains console switches.
+INPT4/INPT5 are commonly used for fire-button inputs (hardware wiring
+and console variants matter). Always read the correct port and mask.
+
+RIOT TIMER
+Write a value to TIM1T, TIM8T, TIM64T or T1024T to start a countdown
+with a selected prescaler. Read INTIM for the current value. The timer
+can help schedule frame sections, but WSYNC is still useful for aligning
+the CPU with the end of a scanline. Avoid assuming desktop-style timers.
+
+ASSEMBLER DIRECTIVES
+processor 6502 selects instruction set. include inserts a header.
+ORG sets the assembly address. equ defines a constant address/value.
+.byte emits bytes; .word emits 16-bit values in little-endian order.
+.ds reserves storage. Labels end in a colon. DASM accepts hexadecimal
+with $ prefix and binary with % prefix. # means immediate addressing.
+Parentheses indicate indirect addressing where supported.
+
+CYCLE COUNTS / BRANCHES
+The 6507 runs at roughly 1.19 MHz on NTSC hardware. A scanline is
+76 CPU cycles. Most instructions take 2-6 cycles; indexed page crossing
+may add a cycle. A taken branch adds cycles, and crossing a page can add
+another. Keep timing-critical code short and verify on real hardware or
+a trusted emulator. A branch has a limited relative range (about -128
+to +127 bytes from the following instruction).
+
+DASM TIPS
+Initialize stack and decimal mode, use labels for branch targets, and
+keep branch targets in range. Use WSYNC to align scanlines. Put valid
+reset vectors at FFFC/FFFE in the CPU-visible cartridge mapping.
+Start with small ROM examples, then add graphics, input and sound one
+feature at a time. Save a known-good copy before major experiments.
+"""
+        val body=TextView(this).apply{text=guide.trimIndent();textSize=13f;typeface=Typeface.MONOSPACE;setTextColor(themeFg());setBackgroundColor(themePanel());setPadding(18,14,18,14)}
+        AlertDialog.Builder(this).setTitle("ATARI 2600 GUIDE").setView(ScrollView(this).apply{addView(body)}).setPositiveButton("CLOSE",null).show()
+    }
+
+    private inner class JoystickView(context: Context) : View(context) {
+        private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+            color = Color.rgb(105, 115, 130)
+        }
+        private val stickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(210, 45, 42)
+        }
+        private val capPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(235, 75, 65)
+        }
+        private var stickX = 0f
+        private var stickY = 0f
+        private var activeMask = 0
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val cx = width / 2f
+            val cy = height / 2f
+            val radius = minOf(width, height) * 0.37f
+            basePaint.color = Color.rgb(35, 42, 54)
+            canvas.drawCircle(cx, cy, radius + 13f, basePaint)
+            ringPaint.color = Color.rgb(100, 112, 128)
+            canvas.drawCircle(cx, cy, radius + 13f, ringPaint)
+            basePaint.color = Color.rgb(20, 25, 34)
+            canvas.drawCircle(cx, cy, radius * 0.72f, basePaint)
+            canvas.drawCircle(cx + stickX * radius * 0.62f, cy + stickY * radius * 0.62f,
+                radius * 0.36f, stickPaint)
+            canvas.drawCircle(cx + stickX * radius * 0.62f, cy + stickY * radius * 0.62f,
+                radius * 0.25f, capPaint)
+        }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                    val cx = width / 2f
+                    val cy = height / 2f
+                    val radius = minOf(width, height) * 0.37f
+                    val dx = (event.x - cx) / radius
+                    val dy = (event.y - cy) / radius
+                    val distance = kotlin.math.sqrt(dx * dx + dy * dy)
+                    val scale = if (distance > 1f) 1f / distance else 1f
+                    stickX = dx * scale
+                    stickY = dy * scale
+                    var nextMask = 0
+                    if (stickY < -0.28f) nextMask = nextMask or (1 shl RETRO_UP)
+                    if (stickY > 0.28f) nextMask = nextMask or (1 shl RETRO_DOWN)
+                    if (stickX < -0.28f) nextMask = nextMask or (1 shl RETRO_LEFT)
+                    if (stickX > 0.28f) nextMask = nextMask or (1 shl RETRO_RIGHT)
+                    updateDirections(nextMask)
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    stickX = 0f
+                    stickY = 0f
+                    updateDirections(0)
+                    invalidate()
+                    performClick()
+                    return true
+                }
+            }
+            return true
+        }
+
+        private fun updateDirections(nextMask: Int) {
+            val changed = activeMask xor nextMask
+            for (id in intArrayOf(RETRO_UP, RETRO_DOWN, RETRO_LEFT, RETRO_RIGHT)) {
+                if ((changed and (1 shl id)) != 0) {
+                    try { stellaSetInput(id, (nextMask and (1 shl id)) != 0) }
+                    catch (e: Throwable) { log("JOYSTICK ERROR: " + e.message) }
+                }
+            }
+            activeMask = nextMask
+        }
+
+        override fun performClick(): Boolean {
+            super.performClick()
+            return true
+        }
+    }
+
+    private fun actionButton(title: String, color: Int, action: () -> Unit) = Button(this).apply {
+        text = title
+        textSize = 11f
+        isAllCaps = false
+        setTextColor(Color.WHITE)
+        val border=Color.rgb((Color.red(color)+55).coerceAtMost(255),(Color.green(color)+55).coerceAtMost(255),(Color.blue(color)+55).coerceAtMost(255))
+        background=android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            setStroke((2*resources.displayMetrics.density).toInt().coerceAtLeast(2),border)
+            cornerRadius=5f*resources.displayMetrics.density
+        }
+        minHeight=(38*resources.displayMetrics.density).toInt()
+        setPadding(8,4,8,4)
+        setOnClickListener { action() }
+    }
+
+    private fun controlButton(title: String, id: Int, width: Int = 64, height: Int = 54) = Button(this).apply {
+        text = title
+        textSize = 10f
+        isAllCaps = false
+        setTextColor(Color.WHITE)
+        setBackgroundColor(Color.rgb(44, 54, 70))
+        setOnTouchListener { _, event ->
+            try {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> stellaSetInput(id, true)
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL ->
+                        stellaSetInput(id, false)
+                }
+            } catch (e: Throwable) {
+                log("INPUT ERROR: " + e.message)
+            }
+            true
+        }
+        layoutParams = LinearLayout.LayoutParams(width, height).apply { setMargins(3, 3, 3, 3) }
+    }
+
+    private fun buildRom() {
+        val source = editor.text.toString()
+        if (source.isBlank()) {
+            log("ERROR: Assembly source is empty.")
+            return
+        }
+        log("Building ROM with DASM…")
+        Thread {
+            try {
+                val work = File(filesDir, "dasm-work").apply { mkdirs() }
+                val includes = File(work, "includes").apply { mkdirs() }
+                assets.open("includes/vcs.h").use { input ->
+                    File(includes, "vcs.h").outputStream().use { output -> input.copyTo(output) }
+                }
+                val input = File(work, "main.asm")
+                val output = File(work, "game.bin")
+                val listing = File(work, "game.lst")
+                input.writeText(source)
+                output.delete()
+                listing.delete()
+                val result = assembleNative(input.absolutePath, output.absolutePath, listing.absolutePath, includes.absolutePath)
+                runOnUiThread {
+                    if (result == 0 && output.exists() && output.length() in 2048L..65536L) {
+                        log("DASM OK: " + output.length() + " bytes. Opening Atari screen…")
+                        startActivity(Intent(this, GameActivity::class.java).putExtra(EXTRA_ROM_PATH, output.absolutePath))
+                    } else {
+                        val details = if (listing.exists()) listing.readText().takeLast(3500) else "DASM did not create a listing."
+                        log("DASM ERROR (code " + result + ")\n" + details)
+                    }
+                }
+            } catch (e: Throwable) {
+                runOnUiThread {
+                    log("BUILD ERROR: " + e.javaClass.simpleName + ": " + e.message)
+                    android.util.Log.e("KIX", "DASM build failed", e)
+                }
+            }
+        }.start()
+    }
+
+    protected fun startEmulator(rom: File) {
+        stopEmulator()
+        if (!rom.exists() || rom.length() < 2048L) {
+            log("ROM file is missing or too small.")
+            return
+        }
+        val core = File(applicationInfo.nativeLibraryDir, "libstella2014_libretro.so")
+        if (!core.exists()) {
+            log("Stella core is missing: " + core.absolutePath)
+            return
+        }
+        val loaded = try {
+            stellaStart(core.absolutePath, rom.absolutePath, filesDir.absolutePath)
+        } catch (e: Throwable) {
+            log("STELLA LOAD ERROR: " + e.javaClass.simpleName + ": " + e.message)
+            android.util.Log.e("KIX", "Stella failed to start", e)
+            false
+        }
+        if (!loaded) {
+            log("Stella could not load this ROM. See Android log KIX for details.")
+            return
+        }
+        nativeSessionActive = true
+        try {
+            val rate = stellaAudioRate().coerceIn(8000, 96000)
+            val minBuffer = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
+            val bufferBytes = if (minBuffer > 0) maxOf(minBuffer, rate / 2) else rate
+            audioTrack = AudioTrack(AudioManager.STREAM_MUSIC, rate, AudioFormat.CHANNEL_OUT_STEREO,
+                AudioFormat.ENCODING_PCM_16BIT, bufferBytes, AudioTrack.MODE_STREAM).also { track ->
+                if (track.state == AudioTrack.STATE_INITIALIZED) track.play()
+                else throw IllegalStateException("Android AudioTrack initialization failed")
+            }
+            emulatorRunning = true
+            frameHandler.post(frameTicker)
+            log("RUNNING — Stella video and audio active.")
+        } catch (e: Throwable) {
+            log("AUDIO/VIDEO START ERROR: " + e.javaClass.simpleName + ": " + e.message)
+            stopEmulator()
+        }
+    }
+
+    protected fun stopEmulator() {
+        emulatorRunning = false
+        frameHandler.removeCallbacks(frameTicker)
+        audioTrack?.let { track ->
+            try { track.pause(); track.flush(); track.release() } catch (_: Throwable) {}
+        }
+        audioTrack = null
+        frameBitmap = null
+        if (::video.isInitialized) video.setImageDrawable(null)
+        if (nativeSessionActive) {
+            try { stellaStop() } catch (e: Throwable) {
+                android.util.Log.e("KIX", "Stella shutdown failed", e)
+            }
+            nativeSessionActive = false
+        }
+    }
+
+    protected fun log(message: String) {
+        if (::console.isInitialized) console.text = message
+        android.util.Log.i("KIX", message)
+    }
+
+    override fun onDestroy() {
+        stopEmulator()
+        super.onDestroy()
+    }
+
+    companion object {
+        const val EXTRA_ROM_PATH = "com.kix.atari.ROM_PATH"
+        private const val RETRO_B = 0
+        private const val RETRO_UP = 4
+        private const val RETRO_DOWN = 5
+        private const val RETRO_LEFT = 6
+        private const val RETRO_RIGHT = 7
+    }
+}
+}FF for variables in this editor's common RAM convention.
 The cartridge ROM is mapped near the top of the CPU address space.
 Reset and interrupt vectors are stored at the end of the cartridge image.
 
