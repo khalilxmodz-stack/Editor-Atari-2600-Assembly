@@ -31,3 +31,8 @@ add_library(dasmbridge SHARED
 target_include_directories(dasmbridge PRIVATE ${DASM_SRC})
 target_compile_options(dasmbridge PRIVATE -Wno-format-security)
 target_link_libraries(dasmbridge log)
+
+add_library(stella_frontend SHARED stella_jni.cpp)
+target_include_directories(stella_frontend PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_features(stella_frontend PRIVATE cxx_std_17)
+target_link_libraries(stella_frontend dl log)
