@@ -30,6 +30,7 @@ class MainActivity : Activity() {
 
     private val sample = """; KIX Atari Studio - DASM 6502
 processor 6502
+include "vcs.h"
 ORG ${'$'}F000
 Reset:
     sei
@@ -37,7 +38,7 @@ Reset:
     ldx #${'$'}00
     txs
     lda #${'$'}46
-    sta ${'$'}09
+    sta COLUBK
 MainLoop:
     jmp MainLoop
 ORG ${'$'}FFFC
