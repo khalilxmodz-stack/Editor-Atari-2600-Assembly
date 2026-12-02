@@ -181,21 +181,21 @@ Java_com_kix_atari_MainActivity_stellaStart(JNIEnv *env, jobject, jstring core_p
         return JNI_FALSE;
     }
     LOAD_CORE_FN(set_environment, "retro_set_environment");
-    LOAD_CORE_FN(set_video_refresh, "retro_set_video_refresh");
-    LOAD_CORE_FN(set_audio_sample, "retro_set_audio_sample");
-    LOAD_CORE_FN(set_audio_sample_batch, "retro_set_audio_sample_batch");
+    LOAD_CORE_FN(set_video, "retro_set_video_refresh");
+    LOAD_CORE_FN(set_audio, "retro_set_audio_sample");
+    LOAD_CORE_FN(set_audio_batch, "retro_set_audio_sample_batch");
     LOAD_CORE_FN(set_input_poll, "retro_set_input_poll");
     LOAD_CORE_FN(set_input_state, "retro_set_input_state");
     LOAD_CORE_FN(init, "retro_init");
     LOAD_CORE_FN(deinit, "retro_deinit");
     LOAD_CORE_FN(api_version, "retro_api_version");
     LOAD_CORE_FN(get_system_info, "retro_get_system_info");
-    LOAD_CORE_FN(get_system_av_info, "retro_get_system_av_info");
+    LOAD_CORE_FN(get_av_info, "retro_get_system_av_info");
     LOAD_CORE_FN(load_game, "retro_load_game");
     LOAD_CORE_FN(unload_game, "retro_unload_game");
     LOAD_CORE_FN(run, "retro_run");
     LOAD_CORE_FN(reset, "retro_reset");
-    LOAD_CORE_FN(set_controller_port_device, "retro_set_controller_port_device");
+    LOAD_CORE_FN(set_controller, "retro_set_controller_port_device");
 
     if (g_api_version() != RETRO_API_VERSION) {
         dlclose(g_handle); g_handle = nullptr;
