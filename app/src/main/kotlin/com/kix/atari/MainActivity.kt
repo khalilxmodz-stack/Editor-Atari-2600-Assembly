@@ -1,6 +1,12 @@
 package com.kix.atari
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.text.Editable
+import android.text.TextWatcher
+import android.text.Spannable
+import android.text.style.ForegroundColorSpan
+import android.widget.SeekBar
 import android.content.Intent
 import android.content.Context
 import android.graphics.Canvas
@@ -39,6 +45,11 @@ open class MainActivity : Activity() {
     private var audioTrack: AudioTrack? = null
     private var frameBitmap: Bitmap? = null
     private lateinit var editor: EditText
+    private var fontSize=13
+    private var themeIndex=0
+    private val themeNames=arrayOf("KIX Dark","VS Code Dark","Matrix Green","Retro Purple","Light")
+    private val themes=arrayOf(intArrayOf(20,28,41,225,232,242),intArrayOf(30,30,30,212,212,212),intArrayOf(0,24,24,190,235,215),intArrayOf(35,20,38,245,225,245),intArrayOf(245,242,230,45,48,55))
+    private fun themeColor(i:Int,bg:Boolean):Int { val t=themes[themeIndex]; return if(bg) Color.rgb(t[0],t[1],t[2]) else Color.rgb(t[3],t[4],t[5]) }
 
     private val sample = """; KIX Atari Studio - frame-timed color and TIA audio demo
         processor 6502
@@ -154,26 +165,25 @@ Overscan:
             setPadding(10, 8, 10, 8)
             setBackgroundColor(Color.rgb(12, 16, 24))
         }
-        root.addView(TextView(this).apply {
-            text = "KIX ATARI STUDIO  /  6502"
-            textSize = 16f
-            typeface = Typeface.MONOSPACE
-            setTextColor(Color.rgb(100, 210, 255))
-            gravity = Gravity.CENTER_VERTICAL
-        }, LinearLayout.LayoutParams(-1, 44))
+        val header=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
+        header.addView(TextView(this).apply { text="KIX ATARI STUDIO / 6502"; textSize=15f; typeface=Typeface.MONOSPACE; setTextColor(Color.rgb(100,210,255)); gravity=Gravity.CENTER_VERTICAL },LinearLayout.LayoutParams(0,44,1f))
+        header.addView(actionButton("GUIDE",Color.rgb(35,90,105)){showGuide()},LinearLayout.LayoutParams(72,40))
+        header.addView(actionButton("SETTINGS",Color.rgb(55,65,85)){showSettings()},LinearLayout.LayoutParams(88,40))
+        root.addView(header,LinearLayout.LayoutParams(-1,46))
 
         editor = EditText(this).apply {
             setText(sample)
-            setTextColor(Color.rgb(225, 232, 242))
+            setTextColor(themeColor(0,false))
             setHintTextColor(Color.GRAY)
-            setBackgroundColor(Color.rgb(20, 28, 41))
+            setBackgroundColor(themeColor(0,true))
             typeface = Typeface.MONOSPACE
-            textSize = 13f
+            textSize = fontSize.toFloat()
             gravity = Gravity.TOP or Gravity.START
             setPadding(12, 12, 12, 12)
             setHorizontallyScrolling(true)
             isSingleLine = false
         }
+        editor.addTextChangedListener(object:TextWatcher { override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){}; override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){}; override fun afterTextChanged(e:Editable?){ if(e!=null) highlight(e) } })
         root.addView(ScrollView(this).apply { addView(editor) },
             LinearLayout.LayoutParams(-1, 0, 1f))
 
@@ -253,16 +263,16 @@ Overscan:
             setPadding(4, 2, 4, 2)
         }
         controls.addView(JoystickView(this),
-            LinearLayout.LayoutParams(0, 148, 1.5f).apply {
+            LinearLayout.LayoutParams(0, 168, 1.5f).apply {
                 gravity = Gravity.CENTER
                 setMargins(4, 2, 8, 2)
             })
-        controls.addView(controlButton("FIRE", RETRO_B, 96, 82),
-            LinearLayout.LayoutParams(0, 82, 1f).apply {
+        controls.addView(FireCircle(this),
+            LinearLayout.LayoutParams(112, 112).apply {
                 gravity = Gravity.CENTER
                 setMargins(8, 2, 12, 2)
             })
-        root.addView(controls, LinearLayout.LayoutParams(-1, 156))
+        root.addView(controls, LinearLayout.LayoutParams(-1, 176))
 
         console = TextView(this).apply {
             text = "Starting Stella…"
@@ -278,7 +288,7 @@ Overscan:
 
     private inner class CrtOverlayView(context: Context) : View(context) {
         private val scanlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(30, 0, 0, 0)
+            color = Color.argb(48, 0, 0, 0)
             strokeWidth = 1.2f
         }
         private val glassPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -298,14 +308,14 @@ Overscan:
             var y = 1f
             while (y < h) {
                 canvas.drawLine(0f, y, w, y, scanlinePaint)
-                y += 3f
+                y += 2.5f
             }
 
             // Darken the corners to imitate the curved glass of a CRT tube.
             vignettePaint.shader = RadialGradient(
                 w / 2f, h / 2f, maxOf(w, h) * 0.72f,
-                intArrayOf(Color.TRANSPARENT, Color.argb(18, 0, 0, 0), Color.argb(115, 0, 0, 0)),
-                floatArrayOf(0.48f, 0.78f, 1f),
+                intArrayOf(Color.argb(0,0,0,0),Color.argb(30,0,0,0),Color.argb(115,0,0,0),Color.argb(200,0,0,0)),
+                floatArrayOf(0.35f,0.68f,0.9f,1f),
                 Shader.TileMode.CLAMP
             )
             canvas.drawRect(0f, 0f, w, h, vignettePaint)
@@ -314,6 +324,121 @@ Overscan:
             val inset = 2f
             canvas.drawRoundRect(RectF(inset, inset, w - inset, h - inset), 16f, 16f, glassPaint)
         }
+    }
+
+
+    private inner class FireCircle(c:Context):View(c) {
+        private val p=Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(c:Canvas) { val x=width/2f; val y=height/2f; val r=minOf(width,height)*.40f; p.color=Color.rgb(65,10,10); c.drawCircle(x,y+4,r+2,p); p.color=Color.rgb(205,25,30); c.drawCircle(x,y,r,p); p.color=Color.rgb(245,75,70); c.drawCircle(x,y-r*.12f,r*.78f,p); p.color=Color.WHITE; p.textSize=15f; p.typeface=Typeface.DEFAULT_BOLD; p.textAlign=Paint.Align.CENTER; c.drawText("FIRE",x,y+5,p) }
+        override fun onTouchEvent(e:MotionEvent):Boolean { when(e.actionMasked){MotionEvent.ACTION_DOWN->{stellaSetInput(RETRO_B,true);return true}; MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{stellaSetInput(RETRO_B,false);performClick();return true}};return true }
+        override fun performClick():Boolean { super.performClick();return true }
+    }
+
+    private fun highlight(e:Editable) {
+        val colors=intArrayOf(Color.rgb(86,170,255),Color.rgb(115,190,135),Color.rgb(220,170,95),Color.rgb(190,145,255),Color.rgb(120,130,145))
+        e.getSpans(0,e.length,ForegroundColorSpan::class.java).forEach{e.removeSpan(it)}
+        fun mark(r:Regex,c:Int){r.findAll(e).forEach{e.setSpan(ForegroundColorSpan(c),it.range.first,it.range.last+1,Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)}}
+        mark(Regex(";[^\n]*"),colors[4]); mark(Regex("\"[^\"]*\""),colors[2])
+        mark(Regex("(?m)^\s*[A-Za-z_][A-Za-z0-9_]*:"),colors[0])
+        mark(Regex("(?i)\b(ADC|AND|ASL|BCC|BCS|BEQ|BIT|BMI|BNE|BPL|BRK|BVC|BVS|CLC|CLD|CLI|CLV|CMP|CPX|CPY|DEC|DEX|DEY|EOR|INC|INX|INY|JMP|JSR|LDA|LDX|LDY|LSR|NOP|ORA|PHA|PHP|PLA|PLP|ROL|ROR|RTI|RTS|SBC|SEC|SED|SEI|STA|STX|STY|TAX|TAY|TSX|TXA|TXS|TYA)\b"),colors[0])
+        mark(Regex("(?i)\b(processor|include|org|rorg|rend|byte|word|ds|dc|equ|set|macro|endm|if|else|endif)\b|\.[A-Za-z]+"),colors[3])
+        mark(Regex("#?\$[0-9A-Fa-f]+|#%[01]+|#-?[0-9]+|\b[0-9]+\b"),colors[1])
+    }
+
+    private fun showSettings() {
+        val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(22,10,22,4)}
+        val label=TextView(this).apply{text="Font size: "+fontSize+"sp"}
+        box.addView(label)
+        box.addView(SeekBar(this).apply{max=20;progress=fontSize-8;setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+            override fun onProgressChanged(b:SeekBar?,v:Int,user:Boolean){fontSize=v+8;label.text="Font size: "+fontSize+"sp";if(::editor.isInitialized)editor.textSize=fontSize.toFloat()}
+            override fun onStartTrackingTouch(b:SeekBar?){}
+            override fun onStopTrackingTouch(b:SeekBar?){}
+        })})
+        box.addView(actionButton("EDITOR STYLE: "+themeNames[themeIndex],Color.rgb(45,75,100)){AlertDialog.Builder(this).setTitle("Editor theme").setSingleChoiceItems(themeNames,themeIndex){d,n->themeIndex=n;if(::editor.isInitialized){editor.setBackgroundColor(themeColor(0,true));editor.setTextColor(themeColor(0,false));highlight(editor.text)};d.dismiss()}.setNegativeButton("CANCEL",null).show()},LinearLayout.LayoutParams(-1,48))
+        box.addView(actionButton("ABOUT",Color.rgb(45,75,100)){showAbout()},LinearLayout.LayoutParams(-1,48))
+        AlertDialog.Builder(this).setTitle("SETTINGS").setView(box).setPositiveButton("DONE",null).show()
+    }
+
+    private fun showAbout() {
+        val url="https://github.com/khalilxmodz-stack/Editor-Atari-2600-Assembly"
+        AlertDialog.Builder(this).setTitle("ABOUT KIX ATARI STUDIO").setMessage("6502 Assembly IDE for Atari 2600\n\nDev main BY KHALILXMODZ\n\nGitHub repository:\n"+url)
+            .setNeutralButton("OPEN GITHUB"){_,_->startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)))}
+            .setPositiveButton("CLOSE",null).show()
+    }
+
+    private fun showGuide() {
+        val guide="""
+ATARI 2600 + 6502 ASSEMBLY GUIDE
+
+PROGRAM STRUCTURE
+processor 6502       Select MOS 6502 CPU
+include "vcs.h"      Include Atari TIA/RIOT register labels
+ORG $F000            Place code in a 4 KB cartridge example
+Label:               Named address for branch/jump
+.byte $00            Emit a byte; .word Label emits 16-bit address
+.ds 10               Reserve bytes in DASM
+; comment            Comment to end of line
+
+ADDRESSING MODES
+Immediate LDA #$2A   Load literal value
+Zero page LDA $80    Read RAM address in zero page
+Absolute LDA $F000   Read full 16-bit address
+Indexed LDA $80,X    Add X/Y index to address
+Indirect JMP ($FFFC) Jump via pointer
+Relative BNE Loop    Branch relative to nearby code
+Accumulator ASL A    Operate directly on A
+
+CPU REGISTERS / FLAGS
+A accumulator; X,Y index registers; SP stack pointer.
+N negative, V overflow, B break, D decimal, I IRQ disable,
+Z zero, C carry. LDA/LDX/LDY load; STA/STX/STY store.
+TAX/TAY/TXA/TYA transfer; TSX/TXS stack transfer.
+PHA/PHP push; PLA/PLP pull. INX/INY/DEX/DEY modify indexes.
+
+6502 INSTRUCTIONS
+ADC add with carry; AND bitwise AND; ASL shift left.
+BCC/BCS branch on carry; BEQ/BNE branch on zero; BIT test bits.
+BMI/BPL branch on negative; BVC/BVS branch on overflow.
+BRK software interrupt. CLC/CLD/CLI/CLV clear flags.
+CMP/CPX/CPY compare; DEC/INC modify memory.
+DEX/DEY/INX/INY modify index registers.
+EOR exclusive OR; JMP jump; JSR call; RTS return; RTI interrupt return.
+LDA/LDX/LDY load; STA/STX/STY store; LSR shift right; NOP no operation.
+ORA bitwise OR; PHA/PHP push; PLA/PLP pull; ROL/ROR rotate.
+SBC subtract with carry; SEC/SED/SEI set flags.
+TAX/TAY/TSX/TXA/TXS/TYA transfer registers.
+
+TIA VIDEO / SOUND REGISTERS
+VSYNC frame sync; VBLANK blanking; WSYNC wait for scanline end.
+RSYNC reset horizontal sync; COLUBK background; COLUPF playfield.
+COLUP0/COLUP1 player colors; CTRLPF playfield options.
+PF0/PF1/PF2 playfield bitmap; GRP0/GRP1 player graphics.
+ENAM0/ENAM1 missiles; ENABL ball; NUSIZ0/NUSIZ1 size/copies.
+RESP0/RESP1 player horizontal position; REFP0/REFP1 reflection.
+AUDC0/AUDC1 sound control; AUDF0/AUDF1 frequency; AUDV0/AUDV1 volume.
+INPT0..INPT5 input pins.
+
+RIOT / MEMORY
+The console has 128 bytes of RAM at $80-$FF (mirrored).
+TIA controls graphics/audio; RIOT handles switches, joystick and timer.
+SWCHA joystick directions; SWCHB console switches; INTIM timer.
+Timer presets: TIM1T, TIM8T, TIM64T, TIM1024T.
+Cartridge banks vary: F8=8KB, F6=16KB, F4=32KB, etc.
+
+VIDEO TIMING
+NTSC is normally 262 scanlines/frame; PAL 312.
+One scanline is 76 CPU cycles. WSYNC aligns code to scanline.
+Frame: VSYNC, VBLANK, visible picture, overscan.
+No framebuffer: TIA output is generated by timed register writes.
+Cycle timing is essential for stable graphics.
+
+DASM TIPS
+Initialize stack/flags; keep branch targets in range.
+Use WSYNC for line timing and place reset vectors at $FFFC/$FFFE.
+Choose ROM size and bank-switching scheme to match cartridge.
+"""
+        val body=TextView(this).apply{text=guide.trimIndent();textSize=13f;typeface=Typeface.MONOSPACE;setTextColor(Color.rgb(220,230,240));setPadding(18,14,18,14)}
+        AlertDialog.Builder(this).setTitle("ATARI 2600 GUIDE").setView(ScrollView(this).apply{addView(body)}).setPositiveButton("CLOSE",null).show()
     }
 
     private inner class JoystickView(context: Context) : View(context) {
