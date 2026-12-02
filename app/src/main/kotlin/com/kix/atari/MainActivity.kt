@@ -29,9 +29,9 @@ class MainActivity : Activity() {
     private var audioTrack: AudioTrack? = null
 
     private val sample = """; KIX Atari Studio - DASM 6502
-processor 6502
-include "vcs.h"
-ORG ${'$'}F000
+        processor 6502
+        include "vcs.h"
+        ORG ${'$'}F000
 Reset:
     sei
     cld
@@ -41,9 +41,9 @@ Reset:
     sta COLUBK
 MainLoop:
     jmp MainLoop
-ORG ${'$'}FFFC
-.word Reset
-.word Reset
+        ORG ${'$'}FFFC
+        .word Reset
+        .word Reset
 """
 
     private external fun assembleNative(input: String, output: String, listing: String, includeDir: String): Int
