@@ -1,4 +1,7 @@
 #include <dlfcn.h>
+#include <fstream>
+#include <iterator>
+#include <vector>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -134,8 +137,19 @@ int main(int argc, char **argv) {
     set_input_state(input_state_cb);
     init();
     set_controller(0, RETRO_DEVICE_JOYPAD);
+    std::ifstream rom_file(argv[2], std::ios::binary);
+    std::vector<uint8_t> rom_data((std::istreambuf_iterator<char>(rom_file)),
+                                  std::istreambuf_iterator<char>());
+    if (rom_data.empty()) {
+        std::fprintf(stderr, "Could not read ROM bytes.\\n");
+        deinit();
+        dlclose(core);
+        return 5;
+    }
     retro_game_info game{};
     game.path = argv[2];
+    game.data = rom_data.data();
+    game.size = rom_data.size();
     if (!load_game(&game)) {
         std::fprintf(stderr, "Stella rejected the generated ROM.\n");
         deinit();
