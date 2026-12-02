@@ -228,12 +228,6 @@ Java_com_kix_atari_MainActivity_stellaStart(JNIEnv *env, jobject, jstring core_p
     g_get_av_info(&av);
     g_sample_rate = static_cast<unsigned>(av.timing.sample_rate);
     return JNI_TRUE;
-    env->ReleaseStringUTFChars(rom_path, rom);
-    env->ReleaseStringUTFChars(system_path, system);
-    if (!loaded) {
-        g_deinit();
-        dlclose(g_handle); g_handle = nullptr;
-        return JNI_FALSE;
     }
     return JNI_TRUE;
 }
