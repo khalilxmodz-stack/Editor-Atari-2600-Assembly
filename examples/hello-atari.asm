@@ -8,6 +8,12 @@ Reset:
     cld
     ldx #$FF
     txs
+    lda #$04
+    sta AUDC0
+    lda #$10
+    sta AUDF0
+    lda #$08
+    sta AUDV0
     lda #$02
     sta VBLANK
     sta VSYNC
