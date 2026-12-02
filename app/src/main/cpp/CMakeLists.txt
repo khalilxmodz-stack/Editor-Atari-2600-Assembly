@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(kix_dasm_bridge C)
+project(kix_dasm_bridge C CXX)
 
 include(FetchContent)
 FetchContent_Declare(
