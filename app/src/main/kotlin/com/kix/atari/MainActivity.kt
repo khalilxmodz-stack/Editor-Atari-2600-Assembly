@@ -143,7 +143,7 @@ Overscan:
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         window.statusBarColor = Color.rgb(12, 16, 24)
         window.navigationBarColor = Color.rgb(12, 16, 24)
         loadNativeEngines()
@@ -484,7 +484,7 @@ DASM TIPS
 Initialize stack/flags; keep branch targets in range.
 Use WSYNC for line timing and place reset vectors at FFFC/FFFE.
 Choose ROM size and bank-switching scheme to match cartridge.
-
+"""
         val body=TextView(this).apply{text=guide.trimIndent();textSize=13f;typeface=Typeface.MONOSPACE;setTextColor(Color.rgb(220,230,240));setPadding(18,14,18,14)}
         AlertDialog.Builder(this).setTitle("ATARI 2600 GUIDE").setView(ScrollView(this).apply{addView(body)}).setPositiveButton("CLOSE",null).show()
     }
