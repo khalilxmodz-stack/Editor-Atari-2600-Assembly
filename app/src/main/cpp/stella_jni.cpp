@@ -72,10 +72,15 @@ static bool environment_cb(unsigned cmd, void *data) {
             if (!data) return false;
             retro_variable *v = static_cast<retro_variable *>(data);
             if (!v->key) return false;
-            if (std::strstr(v->key, "palette")) g_variable_value = "standard";
-            else if (std::strstr(v->key, "phosphor")) g_variable_value = "disabled";
-            else if (std::strstr(v->key, "filter")) g_variable_value = "disabled";
-            else if (std::strstr(v->key, "sensitivity")) g_variable_value = "50";
+            if (std::strstr(v->key, "color_depth")) g_variable_value = "16bit";
+            else if (std::strstr(v->key, "palette")) g_variable_value = "standard";
+            else if (std::strstr(v->key, "mix_frames") || std::strstr(v->key, "low_pass_filter"))
+                g_variable_value = "disabled";
+            else if (std::strstr(v->key, "low_pass_range")) g_variable_value = "60";
+            else if (std::strstr(v->key, "sensitivity") || std::strstr(v->key, "analog_center"))
+                g_variable_value = "50";
+            else if (std::strstr(v->key, "analog_response")) g_variable_value = "linear";
+            else if (std::strstr(v->key, "deadzone")) g_variable_value = "15";
             else g_variable_value = "disabled";
             v->value = g_variable_value;
             return true;
