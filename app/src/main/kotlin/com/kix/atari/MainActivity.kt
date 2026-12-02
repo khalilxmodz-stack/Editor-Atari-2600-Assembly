@@ -47,9 +47,33 @@ open class MainActivity : Activity() {
     private lateinit var editor: EditText
     private var fontSize=13
     private var themeIndex=0
-    private val themeNames=arrayOf("KIX Dark","VS Code Dark","Matrix Green","Retro Purple","Light")
-    private val themes=arrayOf(intArrayOf(20,28,41,225,232,242),intArrayOf(30,30,30,212,212,212),intArrayOf(0,24,24,190,235,215),intArrayOf(35,20,38,245,225,245),intArrayOf(245,242,230,45,48,55))
-    private fun themeColor(i:Int,bg:Boolean):Int { val t=themes[themeIndex]; return if(bg) Color.rgb(t[0],t[1],t[2]) else Color.rgb(t[3],t[4],t[5]) }
+    private val themeNames=arrayOf("KIX Classic","Amber CRT","Green Phosphor","IBM Blue","DOS Midnight","CGA Purple","Commodore 64","Apple II","Atari Woodgrain","Paper Terminal")
+    // Each palette: background RGB, foreground RGB, accent RGB, panel RGB, border RGB.
+    private val themes=arrayOf(
+        intArrayOf(17,24,32,224,235,240,70,190,220,27,38,50,80,125,145),
+        intArrayOf(24,18,10,255,190,80,255,145,35,39,29,18,150,95,35),
+        intArrayOf(0,18,12,150,255,180,65,235,125,5,34,22,35,115,70),
+        intArrayOf(8,24,48,210,225,255,100,175,255,15,43,78,65,120,185),
+        intArrayOf(10,12,20,190,205,220,110,175,210,20,24,35,75,85,105),
+        intArrayOf(28,12,38,245,220,255,235,130,255,48,24,62,130,85,160),
+        intArrayOf(48,45,130,160,245,245,100,220,220,58,55,150,110,190,210),
+        intArrayOf(20,22,18,210,220,180,170,205,95,32,35,26,115,135,75),
+        intArrayOf(48,30,18,255,225,185,240,160,75,63,42,25,150,100,55),
+        intArrayOf(238,232,210,38,42,45,145,70,45,250,245,230,155,145,120)
+    )
+    private fun palette(i:Int)=themes[themeIndex]
+    private fun themeBg()=Color.rgb(themes[themeIndex][0],themes[themeIndex][1],themes[themeIndex][2])
+    private fun themeFg()=Color.rgb(themes[themeIndex][3],themes[themeIndex][4],themes[themeIndex][5])
+    private fun themeAccent()=Color.rgb(themes[themeIndex][6],themes[themeIndex][7],themes[themeIndex][8])
+    private fun themePanel()=Color.rgb(themes[themeIndex][9],themes[themeIndex][10],themes[themeIndex][11])
+    private fun themeBorder()=Color.rgb(themes[themeIndex][12],themes[themeIndex][13],themes[themeIndex][14])
+    private fun syntaxColor(index:Int)=when(index){
+        0->themeAccent()
+        1->Color.rgb(130,220,145)
+        2->Color.rgb(245,180,95)
+        3->Color.rgb(195,155,255)
+        else->Color.rgb(130,145,160)
+    }
 
     private val sample = """; KIX Atari Studio - frame-timed color and TIA audio demo
         processor 6502
@@ -163,19 +187,20 @@ Overscan:
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(10, 8, 10, 8)
-            setBackgroundColor(Color.rgb(12, 16, 24))
+            setBackgroundColor(themeBg())
         }
         val header=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
-        header.addView(TextView(this).apply { text="KIX ATARI STUDIO / 6502"; textSize=15f; typeface=Typeface.MONOSPACE; setTextColor(Color.rgb(100,210,255)); gravity=Gravity.CENTER_VERTICAL },LinearLayout.LayoutParams(0,44,1f))
+        header.addView(TextView(this).apply { text="KIX ATARI STUDIO / 6502"; textSize=15f; typeface=Typeface.MONOSPACE; setTextColor(themeAccent()); gravity=Gravity.CENTER_VERTICAL },LinearLayout.LayoutParams(0,44,1f))
+        header.addView(actionButton("EXAMPLES",Color.rgb(35,90,105)){showExamples()},LinearLayout.LayoutParams(88,40))
         header.addView(actionButton("GUIDE",Color.rgb(35,90,105)){showGuide()},LinearLayout.LayoutParams(72,40))
         header.addView(actionButton("SETTINGS",Color.rgb(55,65,85)){showSettings()},LinearLayout.LayoutParams(88,40))
         root.addView(header,LinearLayout.LayoutParams(-1,46))
 
         editor = EditText(this).apply {
             setText(sample)
-            setTextColor(themeColor(0,false))
+            setTextColor(themeFg())
             setHintTextColor(Color.GRAY)
-            setBackgroundColor(themeColor(0,true))
+            setBackgroundColor(themePanel())
             typeface = Typeface.MONOSPACE
             textSize = fontSize.toFloat()
             gravity = Gravity.TOP or Gravity.START
@@ -194,10 +219,8 @@ Overscan:
         }
         actions.addView(actionButton("BUILD + RUN", Color.rgb(0, 135, 190)) { buildRom() },
             LinearLayout.LayoutParams(0, 52, 1.4f).apply { setMargins(2, 5, 2, 5) })
-        actions.addView(actionButton("SAMPLE", Color.rgb(42, 58, 78)) {
-            editor.setText(sample)
-            log("Color-bar sample loaded. Audio is muted by default.")
-        }, LinearLayout.LayoutParams(0, 52, 1f).apply { setMargins(2, 5, 2, 5) })
+        actions.addView(actionButton("EXAMPLES", Color.rgb(42, 58, 78)) { showExamples() },
+            LinearLayout.LayoutParams(0, 52, 1f).apply { setMargins(2, 5, 2, 5) })
         actions.addView(actionButton("CLEAR", Color.rgb(42, 58, 78)) {
             editor.setText("")
         }, LinearLayout.LayoutParams(0, 52, 0.8f).apply { setMargins(2, 5, 2, 5) })
@@ -207,16 +230,16 @@ Overscan:
             text = "BUILD CONSOLE"
             textSize = 11f
             typeface = Typeface.MONOSPACE
-            setTextColor(Color.rgb(100, 210, 255))
+            setTextColor(themeAccent())
             gravity = Gravity.CENTER_VERTICAL
         }, LinearLayout.LayoutParams(-1, 24))
         console = TextView(this).apply {
             text = "Ready. Write 6502 Assembly, then press BUILD + RUN."
             textSize = 10f
             typeface = Typeface.MONOSPACE
-            setTextColor(Color.LTGRAY)
+            setTextColor(themeFg())
             setPadding(8, 6, 8, 6)
-            setBackgroundColor(Color.rgb(20, 28, 41))
+            setBackgroundColor(themePanel())
         }
         root.addView(ScrollView(this).apply { addView(console) },
             LinearLayout.LayoutParams(-1, 86))
@@ -336,7 +359,7 @@ Overscan:
     }
 
     private fun highlight(e:Editable) {
-        val colors=intArrayOf(Color.rgb(86,170,255),Color.rgb(115,190,135),Color.rgb(220,170,95),Color.rgb(190,145,255),Color.rgb(120,130,145))
+        val colors=intArrayOf(syntaxColor(0),syntaxColor(1),syntaxColor(2),syntaxColor(3),syntaxColor(4))
         e.getSpans(0,e.length,ForegroundColorSpan::class.java).forEach{e.removeSpan(it)}
         fun mark(r:Regex,c:Int){r.findAll(e).forEach{e.setSpan(ForegroundColorSpan(c),it.range.first,it.range.last+1,Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)}}
         mark(Regex(""";[^\n]*"""),colors[4])
@@ -357,9 +380,16 @@ Overscan:
             override fun onStartTrackingTouch(b:SeekBar?){}
             override fun onStopTrackingTouch(b:SeekBar?){}
         })})
-        box.addView(actionButton("EDITOR STYLE: "+themeNames[themeIndex],Color.rgb(45,75,100)){AlertDialog.Builder(this).setTitle("Editor theme").setSingleChoiceItems(themeNames,themeIndex){d,n->themeIndex=n;if(::editor.isInitialized){editor.setBackgroundColor(themeColor(0,true));editor.setTextColor(themeColor(0,false));highlight(editor.text)};d.dismiss()}.setNegativeButton("CANCEL",null).show()},LinearLayout.LayoutParams(-1,48))
+        box.addView(actionButton("EDITOR THEME: "+themeNames[themeIndex],Color.rgb(45,75,100)){AlertDialog.Builder(this).setTitle("Classic editor themes").setSingleChoiceItems(themeNames,themeIndex){d,n->themeIndex=n;applyTheme();d.dismiss()}.setNegativeButton("CANCEL",null).show()},LinearLayout.LayoutParams(-1,48))
         box.addView(actionButton("ABOUT",Color.rgb(45,75,100)){showAbout()},LinearLayout.LayoutParams(-1,48))
         AlertDialog.Builder(this).setTitle("SETTINGS").setView(box).setPositiveButton("DONE",null).show()
+    }
+
+    private fun applyTheme() {
+        window.statusBarColor=themeBg()
+        window.navigationBarColor=themeBg()
+        if(::editor.isInitialized){editor.setBackgroundColor(themePanel());editor.setTextColor(themeFg());highlight(editor.text)}
+        if(::console.isInitialized){console.setBackgroundColor(themePanel());console.setTextColor(themeFg())}
     }
 
     private fun showAbout() {
@@ -367,6 +397,41 @@ Overscan:
         AlertDialog.Builder(this).setTitle("ABOUT KIX ATARI STUDIO").setMessage("6502 Assembly IDE for Atari 2600\n\nDev main BY KHALILXMODZ\n\nGitHub repository:\n"+url)
             .setNeutralButton("OPEN GITHUB"){_,_->startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)))}
             .setPositiveButton("CLOSE",null).show()
+    }
+
+    private fun showExamples() {
+        val names=arrayOf("01  Hello / Frame loop","02  Background colour","03  Player sprite","04  Joystick input","05  TIA sound","06  RAM counter","07  Subroutine")
+        val details=arrayOf(
+            "Basic 6502 setup, frame timing, VSYNC, VBLANK and reset vectors.",
+            "How COLUBK and COLUPF control the Atari palette.",
+            "How GRP0, RESP0 and WSYNC draw a player sprite line by line.",
+            "How to read the active-low joystick bits through SWCHA.",
+            "How AUDC0, AUDF0 and AUDV0 create a simple tone.",
+            "How to reserve and update a byte in the 128-byte RIOT RAM.",
+            "How JSR and RTS call and return from a reusable routine."
+        )
+        AlertDialog.Builder(this).setTitle("ASSEMBLY EXAMPLES")
+            .setItems(names){_,which->
+                AlertDialog.Builder(this).setTitle(names[which]).setMessage(details[which])
+                    .setNegativeButton("CANCEL",null)
+                    .setPositiveButton("LOAD EXAMPLE"){_,_->editor.setText(exampleSource(which));log("Loaded: "+names[which])}.show()
+            }.setNegativeButton("CLOSE",null).show()
+    }
+
+    private fun exampleSource(which:Int):String {
+        val head="        processor 6502\n        include \"vcs.h\"\n        ORG \u0024F000\nReset:\n    sei\n    cld\n    ldx #\u0024FF\n    txs\n"
+        val frame="\nFrame:\n    lda #\u002402\n    sta VBLANK\n    sta VSYNC\n    sta WSYNC\n    sta WSYNC\n    sta WSYNC\n    lda #\u002400\n    sta VSYNC\n    ldx #\u002422\nVBlank:\n    sta WSYNC\n    dex\n    bne VBlank\n    lda #\u002400\n    sta VBLANK\n"
+        val tail="\n    lda #\u002402\n    sta VBLANK\n    ldx #\u00241E\nOverscan:\n    sta WSYNC\n    dex\n    bne Overscan\n    jmp Frame\n\n        ORG \u0024FFFC\n        .word Reset\n        .word Reset\n"
+        val body=when(which){
+            1->"    lda #\u0024C6\n    sta COLUBK\n    lda #\u00243E\n    sta COLUPF\n"+frame+"    ldx #\u0024C0\nVisible:\n    sta WSYNC\n    dex\n    bne Visible\n"+tail
+            2->"    lda #\u002400\n    sta GRP0\n    lda #\u00241C\n    sta COLUP0\n"+frame+"    ldx #\u002410\nSpriteLine:\n    lda Sprite,x\n    sta GRP0\n    sta WSYNC\n    dex\n    bne SpriteLine\n    lda #\u002400\n    sta GRP0\n"+tail+"\nSprite:\n    .byte %00111100,%01111110,%11011011,%11111111\n    .byte %10111101,%00100100,%01011010,%10100101\n"
+            3->"    lda SWCHA\n    and #\u002480\n    beq MoveLeft\n    lda #\u0024A0\n    bne SetColor\nMoveLeft:\n    lda #\u002450\nSetColor:\n    sta COLUBK\n"+frame+"    ldx #\u0024C0\nVisible:\n    sta WSYNC\n    dex\n    bne Visible\n"+tail
+            4->"    lda #\u002404\n    sta AUDC0\n    lda #\u002410\n    sta AUDF0\n    lda #\u00240C\n    sta AUDV0\n"+frame+"    ldx #\u0024C0\nVisible:\n    sta WSYNC\n    dex\n    bne Visible\n"+tail
+            5->"    lda #\u002400\n    sta \u002480\n"+frame+"    inc \u002480\n    lda \u002480\n    and #\u00240F\n    asl\n    asl\n    asl\n    asl\n    sta COLUBK\n    ldx #\u0024C0\nVisible:\n    sta WSYNC\n    dex\n    bne Visible\n"+tail
+            6->"    jsr SetBackground\n"+frame+"    ldx #\u0024C0\nVisible:\n    sta WSYNC\n    dex\n    bne Visible\n"+tail+"\nSetBackground:\n    lda #\u002486\n    sta COLUBK\n    rts\n"
+            else->"    lda #\u002400\n    sta COLUBK\n"+frame+"    ldx #\u0024C0\nVisible:\n    sta WSYNC\n    dex\n    bne Visible\n"+tail
+        }
+        return head+body
     }
 
     private fun showGuide() {
@@ -480,10 +545,58 @@ Frame: VSYNC, VBLANK, visible picture, overscan.
 No framebuffer: TIA output is generated by timed register writes.
 Cycle timing is essential for stable graphics.
 
+MEMORY MAP / HARDWARE
+6507 CPU address space is 13-bit. The 2600 maps TIA, RIOT and cartridge
+through address decoding; mirrors mean the same hardware register can
+appear at multiple CPU addresses. The console has only 128 bytes of RAM.
+Use $80-$FF for variables in this editor's common RAM convention.
+The cartridge ROM is mapped near the top of the CPU address space.
+Reset and interrupt vectors are stored at the end of the cartridge image.
+
+TIA REGISTER GROUPS
+Write registers control the video beam and audio chips. COLUBK is the
+background colour; COLUP0/COLUP1 are player colours; COLUPF is playfield.
+PF0/PF1/PF2 form the 20-bit playfield pattern, repeated or reflected by
+CTRLPF. GRP0/GRP1 hold 8-bit player graphics. NUSIZ controls copies
+and width. RESP0/RESP1 position players at the current horizontal beam.
+HMP0/HMP1 and HMOVE apply fine horizontal motion. ENAM0/ENAM1 enable
+missiles; ENABL enables the ball. CXCLR clears collision latches.
+
+JOYSTICK / SWITCHES
+SWCHA is the joystick port register. Direction bits are active-low:
+a pressed direction reads 0, a released direction reads 1. Mask a bit
+with AND and branch with BEQ/BNE. SWCHB contains console switches.
+INPT4/INPT5 are commonly used for fire-button inputs (hardware wiring
+and console variants matter). Always read the correct port and mask.
+
+RIOT TIMER
+Write a value to TIM1T, TIM8T, TIM64T or T1024T to start a countdown
+with a selected prescaler. Read INTIM for the current value. The timer
+can help schedule frame sections, but WSYNC is still useful for aligning
+the CPU with the end of a scanline. Avoid assuming desktop-style timers.
+
+ASSEMBLER DIRECTIVES
+processor 6502 selects instruction set. include inserts a header.
+ORG sets the assembly address. equ defines a constant address/value.
+.byte emits bytes; .word emits 16-bit values in little-endian order.
+.ds reserves storage. Labels end in a colon. DASM accepts hexadecimal
+with $ prefix and binary with % prefix. # means immediate addressing.
+Parentheses indicate indirect addressing where supported.
+
+CYCLE COUNTS / BRANCHES
+The 6507 runs at roughly 1.19 MHz on NTSC hardware. A scanline is
+76 CPU cycles. Most instructions take 2-6 cycles; indexed page crossing
+may add a cycle. A taken branch adds cycles, and crossing a page can add
+another. Keep timing-critical code short and verify on real hardware or
+a trusted emulator. A branch has a limited relative range (about -128
+to +127 bytes from the following instruction).
+
 DASM TIPS
-Initialize stack/flags; keep branch targets in range.
-Use WSYNC for line timing and place reset vectors at FFFC/FFFE.
-Choose ROM size and bank-switching scheme to match cartridge.
+Initialize stack and decimal mode, use labels for branch targets, and
+keep branch targets in range. Use WSYNC to align scanlines. Put valid
+reset vectors at FFFC/FFFE in the CPU-visible cartridge mapping.
+Start with small ROM examples, then add graphics, input and sound one
+feature at a time. Save a known-good copy before major experiments.
 """
         val body=TextView(this).apply{text=guide.trimIndent();textSize=13f;typeface=Typeface.MONOSPACE;setTextColor(Color.rgb(220,230,240));setPadding(18,14,18,14)}
         AlertDialog.Builder(this).setTitle("ATARI 2600 GUIDE").setView(ScrollView(this).apply{addView(body)}).setPositiveButton("CLOSE",null).show()
@@ -578,7 +691,14 @@ Choose ROM size and bank-switching scheme to match cartridge.
         textSize = 11f
         isAllCaps = false
         setTextColor(Color.WHITE)
-        setBackgroundColor(color)
+        val border=Color.rgb((Color.red(color)+55).coerceAtMost(255),(Color.green(color)+55).coerceAtMost(255),(Color.blue(color)+55).coerceAtMost(255))
+        background=android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            setStroke((2*resources.displayMetrics.density).toInt().coerceAtLeast(2),border)
+            cornerRadius=5f*resources.displayMetrics.density
+        }
+        minHeight=(38*resources.displayMetrics.density).toInt()
+        setPadding(8,4,8,4)
         setOnClickListener { action() }
     }
 
