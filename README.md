@@ -1,20 +1,18 @@
 # KIX Atari Studio
 
-Android-first 6502 Assembly editor for Atari 2600 development.
+Android-first Atari 2600 6502 Assembly IDE.
 
-## Current prototype
-- Native landscape Android editor.
-- Atari 2600 / 6502 starter source template.
-- Basic source checks and build console.
-- GitHub Actions debug APK workflow.
+## Implemented
+- Native Android landscape source editor.
+- DASM 2.20.11 upstream C sources compiled for Android ARMv7 and ARM64 with the Android NDK.
+- BUILD ROM invokes DASM through JNI and writes a real Atari 2600 binary ROM and listing to the app's private files directory.
+- Build failures are displayed in the console.
 
-## Roadmap
-1. Integrate DASM and generate valid Atari 2600 ROM files.
-2. Integrate a compatible Stella/Libretro Atari 2600 emulator core.
-3. Add real video/audio emulation, joystick input, pause/reset and ROM loading.
-4. Add syntax highlighting, autocomplete and project/file management.
-
-**Status:** This is the initial editor foundation. RUN / CHECK currently performs basic source checks only; it does not yet assemble a ROM or emulate Atari hardware.
+## In progress
+- Stella/Libretro core integration and a real framebuffer/audio frontend.
+- ROM import/export, joystick mapping, pause/reset and project management.
 
 ## Build
-Pushes to `main` and manual workflow dispatch build a debug APK. The APK is uploaded as the `KIX-Atari-Studio-debug` artifact.
+Pushes to `main` and manual workflow dispatch build a debug APK through GitHub Actions. The artifact is named `KIX-Atari-Studio-debug`.
+
+DASM is GPL-2.0. The build fetches upstream DASM at pinned commit `45fa6482594af347152a97d684fd01bc0060bf1a`.
