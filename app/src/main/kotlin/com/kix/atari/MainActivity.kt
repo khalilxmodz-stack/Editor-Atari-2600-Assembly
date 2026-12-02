@@ -2,6 +2,14 @@ package com.kix.atari
 
 import android.app.Activity
 import android.content.Intent
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.view.View
+import android.widget.FrameLayout
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.os.Handler
@@ -228,35 +236,33 @@ Overscan:
         }, LinearLayout.LayoutParams(0, 42, 1f))
         root.addView(top, LinearLayout.LayoutParams(-1, 46))
 
+        val screenFrame = FrameLayout(this)
         video = ImageView(this).apply {
             setBackgroundColor(Color.BLACK)
             scaleType = ImageView.ScaleType.FIT_CENTER
             adjustViewBounds = true
-            contentDescription = "Atari 2600 game screen"
+            contentDescription = "Atari 2600 CRT display"
         }
-        root.addView(video, LinearLayout.LayoutParams(-1, 0, 1f))
+        screenFrame.addView(video, FrameLayout.LayoutParams(-1, -1))
+        screenFrame.addView(CrtOverlayView(this), FrameLayout.LayoutParams(-1, -1))
+        root.addView(screenFrame, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(4, 2, 4, 2)
         }
-        val dpad = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-        }
-        val upRow = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        upRow.addView(controlButton("UP", RETRO_UP, 76, 42))
-        val middleRow = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        middleRow.addView(controlButton("LEFT", RETRO_LEFT, 76, 42))
-        middleRow.addView(controlButton("DOWN", RETRO_DOWN, 76, 42))
-        middleRow.addView(controlButton("RIGHT", RETRO_RIGHT, 76, 42))
-        dpad.addView(upRow)
-        dpad.addView(middleRow)
-        controls.addView(dpad, LinearLayout.LayoutParams(0, -1, 2f))
-        controls.addView(controlButton("FIRE", RETRO_B, 92, 72),
-            LinearLayout.LayoutParams(0, -1, 1f))
-        root.addView(controls, LinearLayout.LayoutParams(-1, 116))
+        controls.addView(JoystickView(this),
+            LinearLayout.LayoutParams(0, 148, 1.5f).apply {
+                gravity = Gravity.CENTER
+                setMargins(4, 2, 8, 2)
+            })
+        controls.addView(controlButton("FIRE", RETRO_B, 96, 82),
+            LinearLayout.LayoutParams(0, 82, 1f).apply {
+                gravity = Gravity.CENTER
+                setMargins(8, 2, 12, 2)
+            })
+        root.addView(controls, LinearLayout.LayoutParams(-1, 156))
 
         console = TextView(this).apply {
             text = "Starting Stella…"
@@ -268,6 +274,130 @@ Overscan:
         }
         root.addView(console, LinearLayout.LayoutParams(-1, 24))
         setContentView(root)
+    }
+
+    private inner class CrtOverlayView(context: Context) : View(context) {
+        private val scanlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(30, 0, 0, 0)
+            strokeWidth = 1.2f
+        }
+        private val glassPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+            color = Color.argb(85, 120, 190, 210)
+        }
+        private val vignettePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            if (w <= 0f || h <= 0f) return
+
+            // Dark horizontal phosphor gaps: classic CRT scanlines.
+            var y = 1f
+            while (y < h) {
+                canvas.drawLine(0f, y, w, y, scanlinePaint)
+                y += 3f
+            }
+
+            // Darken the corners to imitate the curved glass of a CRT tube.
+            vignettePaint.shader = RadialGradient(
+                w / 2f, h / 2f, maxOf(w, h) * 0.72f,
+                intArrayOf(Color.TRANSPARENT, Color.argb(18, 0, 0, 0), Color.argb(115, 0, 0, 0)),
+                floatArrayOf(0.48f, 0.78f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            canvas.drawRect(0f, 0f, w, h, vignettePaint)
+            vignettePaint.shader = null
+
+            val inset = 2f
+            canvas.drawRoundRect(RectF(inset, inset, w - inset, h - inset), 16f, 16f, glassPaint)
+        }
+    }
+
+    private inner class JoystickView(context: Context) : View(context) {
+        private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+            color = Color.rgb(105, 115, 130)
+        }
+        private val stickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(210, 45, 42)
+        }
+        private val capPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(235, 75, 65)
+        }
+        private var stickX = 0f
+        private var stickY = 0f
+        private var activeMask = 0
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val cx = width / 2f
+            val cy = height / 2f
+            val radius = minOf(width, height) * 0.37f
+            basePaint.color = Color.rgb(35, 42, 54)
+            canvas.drawCircle(cx, cy, radius + 13f, basePaint)
+            ringPaint.color = Color.rgb(100, 112, 128)
+            canvas.drawCircle(cx, cy, radius + 13f, ringPaint)
+            basePaint.color = Color.rgb(20, 25, 34)
+            canvas.drawCircle(cx, cy, radius * 0.72f, basePaint)
+            canvas.drawCircle(cx + stickX * radius * 0.62f, cy + stickY * radius * 0.62f,
+                radius * 0.36f, stickPaint)
+            canvas.drawCircle(cx + stickX * radius * 0.62f, cy + stickY * radius * 0.62f,
+                radius * 0.25f, capPaint)
+        }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                    val cx = width / 2f
+                    val cy = height / 2f
+                    val radius = minOf(width, height) * 0.37f
+                    val dx = (event.x - cx) / radius
+                    val dy = (event.y - cy) / radius
+                    val distance = kotlin.math.sqrt(dx * dx + dy * dy)
+                    val scale = if (distance > 1f) 1f / distance else 1f
+                    stickX = dx * scale
+                    stickY = dy * scale
+                    var nextMask = 0
+                    if (stickY < -0.28f) nextMask = nextMask or (1 shl RETRO_UP)
+                    if (stickY > 0.28f) nextMask = nextMask or (1 shl RETRO_DOWN)
+                    if (stickX < -0.28f) nextMask = nextMask or (1 shl RETRO_LEFT)
+                    if (stickX > 0.28f) nextMask = nextMask or (1 shl RETRO_RIGHT)
+                    updateDirections(nextMask)
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    stickX = 0f
+                    stickY = 0f
+                    updateDirections(0)
+                    invalidate()
+                    performClick()
+                    return true
+                }
+            }
+            return true
+        }
+
+        private fun updateDirections(nextMask: Int) {
+            val changed = activeMask xor nextMask
+            for (id in intArrayOf(RETRO_UP, RETRO_DOWN, RETRO_LEFT, RETRO_RIGHT)) {
+                if ((changed and (1 shl id)) != 0) {
+                    try { stellaSetInput(id, (nextMask and (1 shl id)) != 0) }
+                    catch (e: Throwable) { log("JOYSTICK ERROR: " + e.message) }
+                }
+            }
+            activeMask = nextMask
+        }
+
+        override fun performClick(): Boolean {
+            super.performClick()
+            return true
+        }
     }
 
     private fun actionButton(title: String, color: Int, action: () -> Unit) = Button(this).apply {
