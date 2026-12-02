@@ -48,6 +48,7 @@ open class MainActivity : Activity() {
     private var fontSize=13
     private var themeIndex=0
     private var rootContainer: LinearLayout? = null
+    private var pendingExportRom: File? = null
     private val themeNames=arrayOf("KIX Classic","Amber CRT","Green Phosphor","IBM Blue","DOS Midnight","CGA Purple","Commodore 64","Apple II","Atari Woodgrain","Paper Terminal")
     // Each palette: background RGB, foreground RGB, accent RGB, panel RGB, border RGB.
     private val themes=arrayOf(
@@ -219,7 +220,7 @@ Overscan:
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        actions.addView(actionButton("BUILD + RUN", Color.rgb(0, 135, 190)) { buildRom() },
+        actions.addView(actionButton("BUILD", Color.rgb(0, 135, 190)) { buildRom() },
             LinearLayout.LayoutParams(0, 52, 1.4f).apply { setMargins(2, 5, 2, 5) })
         actions.addView(actionButton("EXAMPLES", Color.rgb(42, 58, 78)) { showExamples() },
             LinearLayout.LayoutParams(0, 52, 1f).apply { setMargins(2, 5, 2, 5) })
@@ -236,7 +237,7 @@ Overscan:
             gravity = Gravity.CENTER_VERTICAL
         }, LinearLayout.LayoutParams(-1, 24))
         console = TextView(this).apply {
-            text = "Ready. Write 6502 Assembly, then press BUILD + RUN."
+            text = "Ready. Write 6502 Assembly, then press BUILD to create an Atari 2600 ROM."
             textSize = 10f
             typeface = Typeface.MONOSPACE
             setTextColor(themeFg())
@@ -749,8 +750,14 @@ feature at a time. Save a known-good copy before major experiments.
                 val result = assembleNative(input.absolutePath, output.absolutePath, listing.absolutePath, includes.absolutePath)
                 runOnUiThread {
                     if (result == 0 && output.exists() && output.length() in 2048L..65536L) {
-                        log("DASM OK: " + output.length() + " bytes. Opening Atari screen…")
-                        startActivity(Intent(this, GameActivity::class.java).putExtra(EXTRA_ROM_PATH, output.absolutePath))
+                        pendingExportRom = output
+                        log("BUILD SUCCESS: Atari 2600 ROM created (" + output.length() + " bytes). Ready to export.")
+                        AlertDialog.Builder(this)
+                            .setTitle("BUILD SUCCESS")
+                            .setMessage("Your Atari 2600 cartridge ROM was created successfully.\n\nSize: " + output.length() + " bytes\nFormat: .BIN")
+                            .setPositiveButton("EXPORT ROM") { _, _ -> exportBuiltRom() }
+                            .setNegativeButton("LATER", null)
+                            .show()
                     } else {
                         val details = if (listing.exists()) listing.readText().takeLast(3500) else "DASM did not create a listing."
                         log("DASM ERROR (code " + result + ")\n" + details)
@@ -763,6 +770,39 @@ feature at a time. Save a known-good copy before major experiments.
                 }
             }
         }.start()
+    }
+
+    private fun exportBuiltRom() {
+        val rom = pendingExportRom
+        if (rom == null || !rom.exists()) {
+            log("EXPORT ERROR: Build a ROM first.")
+            return
+        }
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/octet-stream"
+            putExtra(Intent.EXTRA_TITLE, "KIX-Atari-Game.bin")
+        }
+        startActivityForResult(intent, REQUEST_EXPORT_ROM)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_EXPORT_ROM || resultCode != RESULT_OK) return
+        val destination = data?.data ?: return
+        val source = pendingExportRom
+        if (source == null || !source.exists()) {
+            log("EXPORT ERROR: The built ROM is no longer available.")
+            return
+        }
+        try {
+            contentResolver.openOutputStream(destination)?.use { output ->
+                source.inputStream().use { input -> input.copyTo(output) }
+            } ?: throw IllegalStateException("Could not open the selected destination.")
+            log("EXPORT SUCCESS: Atari 2600 ROM saved.")
+        } catch (e: Throwable) {
+            log("EXPORT ERROR: " + e.javaClass.simpleName + ": " + e.message)
+        }
     }
 
     protected fun startEmulator(rom: File) {
@@ -835,6 +875,7 @@ feature at a time. Save a known-good copy before major experiments.
 
     companion object {
         const val EXTRA_ROM_PATH = "com.kix.atari.ROM_PATH"
+        private const val REQUEST_EXPORT_ROM = 2600
         private const val RETRO_B = 0
         private const val RETRO_UP = 4
         private const val RETRO_DOWN = 5
