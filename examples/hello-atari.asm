@@ -1,4 +1,4 @@
-; KIX Atari Studio - solid-color 2600 frame test
+; KIX Atari Studio - frame-timed color and TIA audio demo
         processor 6502
         include "vcs.h"
 
@@ -14,6 +14,8 @@ Reset:
     sta AUDF0
     lda #$08
     sta AUDV0
+
+Frame:
     lda #$02
     sta VBLANK
     sta VSYNC
@@ -22,8 +24,11 @@ Reset:
     sta WSYNC
     lda #$00
     sta VSYNC
-
-Frame:
+    ldx #$22
+VBlankLines:
+    sta WSYNC
+    dex
+    bne VBlankLines
     lda #$00
     sta VBLANK
     lda #$46
@@ -35,7 +40,11 @@ VisibleLine:
     bne VisibleLine
     lda #$02
     sta VBLANK
+    ldx #$1E
+Overscan:
     sta WSYNC
+    dex
+    bne Overscan
     jmp Frame
 
         ORG $FFFC
