@@ -28,20 +28,39 @@ class MainActivity : Activity() {
     private var emulatorRunning = false
     private var audioTrack: AudioTrack? = null
 
-    private val sample = """; KIX Atari Studio - DASM 6502
+    private val sample = """; KIX Atari Studio - solid-color 2600 frame test
         processor 6502
         include "vcs.h"
-        ORG ${'$'}F000
+
+        ORG ${'$' }F000
 Reset:
     sei
     cld
-    ldx #${'$'}00
+    ldx #${'$' }FF
     txs
-    lda #${'$'}46
+    lda #${'$' }02
+    sta VBLANK
+    sta VSYNC
+    sta WSYNC
+    sta WSYNC
+    sta WSYNC
+    lda #${'$' }00
+    sta VSYNC
+Frame:
+    lda #${'$' }00
+    sta VBLANK
+    lda #${'$' }46
     sta COLUBK
-MainLoop:
-    jmp MainLoop
-        ORG ${'$'}FFFC
+    ldx #${'$' }C0
+VisibleLine:
+    sta WSYNC
+    dex
+    bne VisibleLine
+    lda #${'$' }02
+    sta VBLANK
+    sta WSYNC
+    jmp Frame
+        ORG ${'$' }FFFC
         .word Reset
         .word Reset
 """
