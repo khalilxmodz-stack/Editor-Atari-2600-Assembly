@@ -47,6 +47,7 @@ open class MainActivity : Activity() {
     private lateinit var editor: EditText
     private var fontSize=13
     private var themeIndex=0
+    private var rootContainer: LinearLayout? = null
     private val themeNames=arrayOf("KIX Classic","Amber CRT","Green Phosphor","IBM Blue","DOS Midnight","CGA Purple","Commodore 64","Apple II","Atari Woodgrain","Paper Terminal")
     // Each palette: background RGB, foreground RGB, accent RGB, panel RGB, border RGB.
     private val themes=arrayOf(
@@ -189,6 +190,7 @@ Overscan:
             setPadding(10, 8, 10, 8)
             setBackgroundColor(themeBg())
         }
+        rootContainer=root
         val header=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
         header.addView(TextView(this).apply { text="KIX ATARI STUDIO / 6502"; textSize=15f; typeface=Typeface.MONOSPACE; setTextColor(themeAccent()); gravity=Gravity.CENTER_VERTICAL },LinearLayout.LayoutParams(0,44,1f))
         header.addView(actionButton("EXAMPLES",Color.rgb(35,90,105)){showExamples()},LinearLayout.LayoutParams(88,40))
@@ -388,6 +390,7 @@ Overscan:
     private fun applyTheme() {
         window.statusBarColor=themeBg()
         window.navigationBarColor=themeBg()
+        rootContainer?.setBackgroundColor(themeBg())
         if(::editor.isInitialized){editor.setBackgroundColor(themePanel());editor.setTextColor(themeFg());highlight(editor.text)}
         if(::console.isInitialized){console.setBackgroundColor(themePanel());console.setTextColor(themeFg())}
     }
@@ -424,11 +427,11 @@ Overscan:
         val tail="\n    lda #\u002402\n    sta VBLANK\n    ldx #\u00241E\nOverscan:\n    sta WSYNC\n    dex\n    bne Overscan\n    jmp Frame\n\n        ORG \u0024FFFC\n        .word Reset\n        .word Reset\n"
         val body=when(which){
             1->"    lda #\u0024C6\n    sta COLUBK\n    lda #\u00243E\n    sta COLUPF\n"+frame+"    ldx #\u0024C0\nVisible:\n    sta WSYNC\n    dex\n    bne Visible\n"+tail
-            2->"    lda #\u002400\n    sta GRP0\n    lda #\u00241C\n    sta COLUP0\n"+frame+"    ldx #\u002410\nSpriteLine:\n    lda Sprite,x\n    sta GRP0\n    sta WSYNC\n    dex\n    bne SpriteLine\n    lda #\u002400\n    sta GRP0\n"+tail+"\nSprite:\n    .byte %00111100,%01111110,%11011011,%11111111\n    .byte %10111101,%00100100,%01011010,%10100101\n"
+            2->"    lda #\u002400\n    sta GRP0\n    lda #\u00241C\n    sta COLUP0\n"+frame+"    ldx #\u002407\nSpriteLine:\n    lda Sprite,x\n    sta GRP0\n    sta WSYNC\n    dex\n    bne SpriteLine\n    lda #\u002400\n    sta GRP0\n\nSprite:\n    .byte %00111100,%01111110,%11011011,%11111111\n    .byte %10111101,%00100100,%01011010,%10100101\n"+tail
             3->"    lda SWCHA\n    and #\u002480\n    beq MoveLeft\n    lda #\u0024A0\n    bne SetColor\nMoveLeft:\n    lda #\u002450\nSetColor:\n    sta COLUBK\n"+frame+"    ldx #\u0024C0\nVisible:\n    sta WSYNC\n    dex\n    bne Visible\n"+tail
             4->"    lda #\u002404\n    sta AUDC0\n    lda #\u002410\n    sta AUDF0\n    lda #\u00240C\n    sta AUDV0\n"+frame+"    ldx #\u0024C0\nVisible:\n    sta WSYNC\n    dex\n    bne Visible\n"+tail
             5->"    lda #\u002400\n    sta \u002480\n"+frame+"    inc \u002480\n    lda \u002480\n    and #\u00240F\n    asl\n    asl\n    asl\n    asl\n    sta COLUBK\n    ldx #\u0024C0\nVisible:\n    sta WSYNC\n    dex\n    bne Visible\n"+tail
-            6->"    jsr SetBackground\n"+frame+"    ldx #\u0024C0\nVisible:\n    sta WSYNC\n    dex\n    bne Visible\n"+tail+"\nSetBackground:\n    lda #\u002486\n    sta COLUBK\n    rts\n"
+            6->"    jsr SetBackground\n"+frame+"    ldx #\u0024C0\nVisible:\n    sta WSYNC\n    dex\n    bne Visible\n\nSetBackground:\n    lda #\u002486\n    sta COLUBK\n    rts\n"+tail
             else->"    lda #\u002400\n    sta COLUBK\n"+frame+"    ldx #\u0024C0\nVisible:\n    sta WSYNC\n    dex\n    bne Visible\n"+tail
         }
         return head+body
@@ -598,7 +601,7 @@ reset vectors at FFFC/FFFE in the CPU-visible cartridge mapping.
 Start with small ROM examples, then add graphics, input and sound one
 feature at a time. Save a known-good copy before major experiments.
 """
-        val body=TextView(this).apply{text=guide.trimIndent();textSize=13f;typeface=Typeface.MONOSPACE;setTextColor(Color.rgb(220,230,240));setPadding(18,14,18,14)}
+        val body=TextView(this).apply{text=guide.trimIndent();textSize=13f;typeface=Typeface.MONOSPACE;setTextColor(themeFg());setBackgroundColor(themePanel());setPadding(18,14,18,14)}
         AlertDialog.Builder(this).setTitle("ATARI 2600 GUIDE").setView(ScrollView(this).apply{addView(body)}).setPositiveButton("CLOSE",null).show()
     }
 
