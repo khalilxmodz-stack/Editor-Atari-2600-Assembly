@@ -411,10 +411,10 @@ Overscan:
 
     companion object {
         const val EXTRA_ROM_PATH = "com.kix.atari.ROM_PATH"
-        protected const val RETRO_B = 0
-        protected const val RETRO_UP = 4
-        protected const val RETRO_DOWN = 5
-        protected const val RETRO_LEFT = 6
-        protected const val RETRO_RIGHT = 7
+        private const val RETRO_B = 0
+        private const val RETRO_UP = 4
+        private const val RETRO_DOWN = 5
+        private const val RETRO_LEFT = 6
+        private const val RETRO_RIGHT = 7
     }
 }
