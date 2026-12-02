@@ -20,6 +20,22 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Build Stella 2014 libretro core for ARMv7 and ARM64
+        run: |
+          git clone --depth 1 https://github.com/libretro/stella2014-libretro.git /tmp/stella2014
+          NDK_BIN="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          mkdir -p app/src/main/jniLibs/armeabi-v7a app/src/main/jniLibs/arm64-v8a
+          make -C /tmp/stella2014 -j2 platform=armv7 \
+            CC="$NDK_BIN/armv7a-linux-androideabi23-clang" \
+            CXX="$NDK_BIN/armv7a-linux-androideabi23-clang++" \
+            AR="$NDK_BIN/llvm-ar" CFLAGS="-O2 -fPIC" CXXFLAGS="-O2 -fPIC -std=gnu++11"
+          cp /tmp/stella2014/stella2014_libretro.so app/src/main/jniLibs/armeabi-v7a/libstella2014_libretro.so
+          make -C /tmp/stella2014 clean
+          make -C /tmp/stella2014 -j2 platform=unix \
+            CC="$NDK_BIN/aarch64-linux-android23-clang" \
+            CXX="$NDK_BIN/aarch64-linux-android23-clang++" \
+            AR="$NDK_BIN/llvm-ar" CFLAGS="-O2 -fPIC" CXXFLAGS="-O2 -fPIC -std=gnu++11"
+          cp /tmp/stella2014/stella2014_libretro.so app/src/main/jniLibs/arm64-v8a/libstella2014_libretro.so
       - name: Install Gradle 8.9
         run: |
           curl -L https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle.zip
