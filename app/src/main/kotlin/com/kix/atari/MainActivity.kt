@@ -36,53 +36,54 @@ open class MainActivity : Activity() {
         processor 6502
         include "vcs.h"
 
-        ORG ${'F000
+        ORG __DOLLAR__F000
 Reset:
     sei
     cld
-    ldx #\${'$'}FF
+    ldx #__DOLLAR__FF
     txs
-    lda #\${'$'}04
+    lda #__DOLLAR__04
     sta AUDC0
-    lda #\${'$'}10
+    lda #__DOLLAR__10
     sta AUDF0
-    lda #\${'$'}08
+    lda #__DOLLAR__08
     sta AUDV0
 Frame:
-    lda #\${'$'}02
+    lda #__DOLLAR__02
     sta VBLANK
     sta VSYNC
     sta WSYNC
     sta WSYNC
     sta WSYNC
-    lda #\${'$'}00
+    lda #__DOLLAR__00
     sta VSYNC
-    ldx #\${'$'}22
+    ldx #__DOLLAR__22
 VBlankLines:
     sta WSYNC
     dex
     bne VBlankLines
-    lda #\${'$'}00
+    lda #__DOLLAR__00
     sta VBLANK
-    lda #\${'$'}46
+    lda #__DOLLAR__46
     sta COLUBK
-    ldx #\${'$'}C0
+    ldx #__DOLLAR__C0
 VisibleLine:
     sta WSYNC
     dex
     bne VisibleLine
-    lda #\${'$'}02
+    lda #__DOLLAR__02
     sta VBLANK
-    ldx #\${'$'}1E
+    ldx #__DOLLAR__1E
 Overscan:
     sta WSYNC
     dex
     bne Overscan
     jmp Frame
-        ORG \${'$'}FFFC
+        ORG __DOLLAR__FFFC
         .word Reset
         .word Reset
-"""
+""".replace("__DOLLAR__", 36.toChar().toString())
+
 
     private external fun assembleNative(input: String, output: String, listing: String, includeDir: String): Int
     private external fun stellaStart(corePath: String, romPath: String, systemPath: String): Boolean
