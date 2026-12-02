@@ -6,23 +6,40 @@
 #include <vector>
 #include "libretro.h"
 
+typedef void (*SetEnvironmentFn)(retro_environment_t);
+typedef void (*SetVideoRefreshFn)(retro_video_refresh_t);
+typedef void (*SetAudioSampleFn)(retro_audio_sample_t);
+typedef void (*SetAudioSampleBatchFn)(retro_audio_sample_batch_t);
+typedef void (*SetInputPollFn)(retro_input_poll_t);
+typedef void (*SetInputStateFn)(retro_input_state_t);
+typedef void (*InitFn)(void);
+typedef void (*DeinitFn)(void);
+typedef unsigned (*ApiVersionFn)(void);
+typedef void (*GetSystemInfoFn)(struct retro_system_info *);
+typedef void (*GetSystemAvInfoFn)(struct retro_system_av_info *);
+typedef bool (*LoadGameFn)(const struct retro_game_info *);
+typedef void (*UnloadGameFn)(void);
+typedef void (*RunFn)(void);
+typedef void (*ResetFn)(void);
+typedef void (*SetControllerFn)(unsigned, unsigned);
+
 static void *g_handle = nullptr;
-static retro_set_environment_t g_set_environment = nullptr;
-static retro_set_video_refresh_t g_set_video = nullptr;
-static retro_set_audio_sample_t g_set_audio = nullptr;
-static retro_set_audio_sample_batch_t g_set_audio_batch = nullptr;
-static retro_set_input_poll_t g_set_input_poll = nullptr;
-static retro_set_input_state_t g_set_input_state = nullptr;
-static retro_init_t g_init = nullptr;
-static retro_deinit_t g_deinit = nullptr;
-static retro_api_version_t g_api_version = nullptr;
-static retro_get_system_info_t g_get_system_info = nullptr;
-static retro_get_system_av_info_t g_get_av_info = nullptr;
-static retro_load_game_t g_load_game = nullptr;
-static retro_unload_game_t g_unload_game = nullptr;
-static retro_run_t g_run = nullptr;
-static retro_reset_t g_reset = nullptr;
-static retro_set_controller_port_device_t g_set_controller = nullptr;
+static SetEnvironmentFn g_set_environment = nullptr;
+static SetVideoRefreshFn g_set_video = nullptr;
+static SetAudioSampleFn g_set_audio = nullptr;
+static SetAudioSampleBatchFn g_set_audio_batch = nullptr;
+static SetInputPollFn g_set_input_poll = nullptr;
+static SetInputStateFn g_set_input_state = nullptr;
+static InitFn g_init = nullptr;
+static DeinitFn g_deinit = nullptr;
+static ApiVersionFn g_api_version = nullptr;
+static GetSystemInfoFn g_get_system_info = nullptr;
+static GetSystemAvInfoFn g_get_av_info = nullptr;
+static LoadGameFn g_load_game = nullptr;
+static UnloadGameFn g_unload_game = nullptr;
+static RunFn g_run = nullptr;
+static ResetFn g_reset = nullptr;
+static SetControllerFn g_set_controller = nullptr;
 
 static std::vector<uint32_t> g_frame;
 static std::vector<int16_t> g_audio;
