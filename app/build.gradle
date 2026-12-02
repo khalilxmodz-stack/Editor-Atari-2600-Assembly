@@ -26,3 +26,21 @@ android {
     }
     kotlinOptions { jvmTarget = '17' }
 }
+
+// Use the icon.png uploaded at the repository root as the Android launcher icon.
+// Generate the Android mipmap resource before resource processing in CI and local builds.
+tasks.named('preBuild').configure {
+    doLast {
+        def sourceIcon = rootProject.file('icon.png')
+        if (!sourceIcon.exists()) {
+            throw new GradleException("Missing launcher icon: ${sourceIcon}")
+        }
+        def iconDirectory = file('src/main/res/mipmap')
+        iconDirectory.mkdirs()
+        copy {
+            from sourceIcon
+            into iconDirectory
+            rename { 'ic_launcher.png' }
+        }
+    }
+}
