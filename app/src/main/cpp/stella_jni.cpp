@@ -1,5 +1,7 @@
 #include <jni.h>
 #include <dlfcn.h>
+#include <fstream>
+#include <iterator>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -212,10 +214,31 @@ Java_com_kix_atari_MainActivity_stellaStart(JNIEnv *env, jobject, jstring core_p
     g_init();
     retro_system_info info{};
     g_get_system_info(&info);
+    std::vector<uint8_t> rom_data;
+    if (!info.need_fullpath) {
+        std::ifstream input_file(rom, std::ios::binary);
+        if (!input_file) {
+            env->ReleaseStringUTFChars(rom_path, rom);
+            env->ReleaseStringUTFChars(system_path, system);
+            g_deinit();
+            dlclose(g_handle); g_handle = nullptr;
+            return JNI_FALSE;
+        }
+        rom_data.assign(std::istreambuf_iterator<char>(input_file), std::istreambuf_iterator<char>());
+        if (rom_data.empty()) {
+            env->ReleaseStringUTFChars(rom_path, rom);
+            env->ReleaseStringUTFChars(system_path, system);
+            g_deinit();
+            dlclose(g_handle); g_handle = nullptr;
+            return JNI_FALSE;
+        }
+    }
     g_set_controller(0, RETRO_DEVICE_JOYPAD);
     g_set_controller(1, RETRO_DEVICE_JOYPAD);
     retro_game_info game{};
     game.path = rom;
+    game.data = rom_data.empty() ? nullptr : rom_data.data();
+    game.size = rom_data.size();
     const bool loaded = g_load_game(&game);
     env->ReleaseStringUTFChars(rom_path, rom);
     env->ReleaseStringUTFChars(system_path, system);
