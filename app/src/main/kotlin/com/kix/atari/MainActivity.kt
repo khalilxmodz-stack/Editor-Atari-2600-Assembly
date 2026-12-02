@@ -184,6 +184,11 @@ ORG ${'$'}FFFC
             try {
                 val work = File(filesDir, "dasm-work").apply { mkdirs() }
                 val includes = File(work, "includes").apply { mkdirs() }
+                assets.open("includes/vcs.h").use { inputStream ->
+                    File(includes, "vcs.h").outputStream().use { outputStream ->
+                        inputStream.copyTo(outputStream)
+                    }
+                }
                 val input = File(work, "main.asm")
                 val output = File(work, "game.bin")
                 val listing = File(work, "game.lst")
