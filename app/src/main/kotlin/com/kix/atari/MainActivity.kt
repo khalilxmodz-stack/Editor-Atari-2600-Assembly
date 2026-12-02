@@ -184,6 +184,7 @@ Overscan:
             isSingleLine = false
         }
         editor.addTextChangedListener(object:TextWatcher { override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){}; override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){}; override fun afterTextChanged(e:Editable?){ if(e!=null) highlight(e) } })
+        highlight(editor.text)
         root.addView(ScrollView(this).apply { addView(editor) },
             LinearLayout.LayoutParams(-1, 0, 1f))
 
@@ -344,6 +345,7 @@ Overscan:
         mark(Regex("""(?i)\b(ADC|AND|ASL|BCC|BCS|BEQ|BIT|BMI|BNE|BPL|BRK|BVC|BVS|CLC|CLD|CLI|CLV|CMP|CPX|CPY|DEC|DEX|DEY|EOR|INC|INX|INY|JMP|JSR|LDA|LDX|LDY|LSR|NOP|ORA|PHA|PHP|PLA|PLP|ROL|ROR|RTI|RTS|SBC|SEC|SED|SEI|STA|STX|STY|TAX|TAY|TSX|TXA|TXS|TYA)\b"""),colors[0])
         mark(Regex("""(?i)\b(processor|include|org|rorg|rend|byte|word|ds|dc|equ|set|macro|endm|if|else|endif)\b|\.[A-Za-z]+"""),colors[3])
         mark(Regex("""#?\$[0-9A-Fa-f]+|#%[01]+|#-?[0-9]+|\b[0-9]+\b"""),colors[1])
+        mark(Regex("""(?i)\b(VSYNC|VBLANK|WSYNC|RSYNC|NUSIZ0|NUSIZ1|COLUP0|COLUP1|COLUPF|COLUBK|CTRLPF|REFP0|REFP1|PF0|PF1|PF2|GRP0|GRP1|RESP0|RESP1|RESM0|RESM1|RESBL|ENAM0|ENAM1|ENABL|AUDC0|AUDC1|AUDF0|AUDF1|AUDV0|AUDV1|INPT0|INPT1|INPT2|INPT3|INPT4|INPT5|SWCHA|SWCHB|INTIM|TIM1T|TIM8T|TIM64T|TIM1024T)\b"""),colors[3])
     }
 
     private fun showSettings() {
@@ -396,18 +398,63 @@ Z zero, C carry. LDA/LDX/LDY load; STA/STX/STY store.
 TAX/TAY/TXA/TYA transfer; TSX/TXS stack transfer.
 PHA/PHP push; PLA/PLP pull. INX/INY/DEX/DEY modify indexes.
 
-6502 INSTRUCTIONS
-ADC add with carry; AND bitwise AND; ASL shift left.
-BCC/BCS branch on carry; BEQ/BNE branch on zero; BIT test bits.
-BMI/BPL branch on negative; BVC/BVS branch on overflow.
-BRK software interrupt. CLC/CLD/CLI/CLV clear flags.
-CMP/CPX/CPY compare; DEC/INC modify memory.
-DEX/DEY/INX/INY modify index registers.
-EOR exclusive OR; JMP jump; JSR call; RTS return; RTI interrupt return.
-LDA/LDX/LDY load; STA/STX/STY store; LSR shift right; NOP no operation.
-ORA bitwise OR; PHA/PHP push; PLA/PLP pull; ROL/ROR rotate.
-SBC subtract with carry; SEC/SED/SEI set flags.
-TAX/TAY/TSX/TXA/TXS/TYA transfer registers.
+6502 INSTRUCTIONS — QUICK REFERENCE
+ADC  Add memory plus A plus carry into A.
+AND  Bitwise AND memory with A.
+ASL  Shift bits left; old bit 7 enters carry.
+BCC  Branch when carry is clear.
+BCS  Branch when carry is set.
+BEQ  Branch when zero flag is set.
+BIT  Copy N/V bits from memory and test A AND memory.
+BMI  Branch when negative flag is set.
+BNE  Branch when zero flag is clear.
+BPL  Branch when negative flag is clear.
+BRK  Trigger a software interrupt.
+BVC  Branch when overflow flag is clear.
+BVS  Branch when overflow flag is set.
+CLC  Clear carry flag.
+CLD  Clear decimal-mode flag.
+CLI  Enable maskable IRQ interrupts.
+CLV  Clear overflow flag.
+CMP  Compare memory with A; updates N/Z/C.
+CPX  Compare memory with X.
+CPY  Compare memory with Y.
+DEC  Decrement a memory byte.
+DEX  Decrement X.
+DEY  Decrement Y.
+EOR  Bitwise exclusive OR memory with A.
+INC  Increment a memory byte.
+INX  Increment X.
+INY  Increment Y.
+JMP  Jump to an address.
+JSR  Call a subroutine; return address is pushed.
+LDA  Load a byte into accumulator A.
+LDX  Load a byte into X.
+LDY  Load a byte into Y.
+LSR  Shift bits right; old bit 0 enters carry.
+NOP  No operation; consumes CPU cycles.
+ORA  Bitwise OR memory with A.
+PHA  Push accumulator A onto stack.
+PHP  Push processor status onto stack.
+PLA  Pull a byte from stack into A.
+PLP  Pull processor status from stack.
+ROL  Rotate left through carry.
+ROR  Rotate right through carry.
+RTI  Return from interrupt; restore status and PC.
+RTS  Return from subroutine.
+SBC  Subtract memory and inverse carry from A.
+SEC  Set carry flag.
+SED  Set decimal-mode flag.
+SEI  Disable maskable IRQ interrupts.
+STA  Store A into memory.
+STX  Store X into memory.
+STY  Store Y into memory.
+TAX  Transfer A to X.
+TAY  Transfer A to Y.
+TSX  Transfer stack pointer to X.
+TXA  Transfer X to A.
+TXS  Transfer X to stack pointer.
+TYA  Transfer Y to A.
 
 TIA VIDEO / SOUND REGISTERS
 VSYNC frame sync; VBLANK blanking; WSYNC wait for scanline end.
