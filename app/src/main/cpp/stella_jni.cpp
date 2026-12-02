@@ -228,8 +228,6 @@ Java_com_kix_atari_MainActivity_stellaStart(JNIEnv *env, jobject, jstring core_p
     g_get_av_info(&av);
     g_sample_rate = static_cast<unsigned>(av.timing.sample_rate);
     return JNI_TRUE;
-    }
-    return JNI_TRUE;
 }
 
 extern "C" JNIEXPORT jintArray JNICALL
