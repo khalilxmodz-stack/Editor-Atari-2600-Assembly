@@ -28,7 +28,7 @@ class MainActivity : Activity() {
     private var emulatorRunning = false
     private var audioTrack: AudioTrack? = null
 
-    private val sample = """; KIX Atari Studio - solid-color 2600 frame test
+    private val sample = """; KIX Atari Studio - solid-color 2600 frame + audio test
         processor 6502
         include "vcs.h"
 
@@ -38,7 +38,13 @@ Reset:
     cld
     ldx #${'$'}FF
     txs
-    lda #${'
+    lda #${'$'}04
+    sta AUDC0
+    lda #${'$'}10
+    sta AUDF0
+    lda #${'$'}08
+    sta AUDV0
+    lda #${'$'}02
     sta VBLANK
     sta VSYNC
     sta WSYNC
