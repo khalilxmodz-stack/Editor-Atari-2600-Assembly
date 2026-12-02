@@ -42,11 +42,7 @@ Reset:
     cld
     ldx #__DOLLAR__FF
     txs
-    lda #__DOLLAR__04
-    sta AUDC0
-    lda #__DOLLAR__10
-    sta AUDF0
-    lda #__DOLLAR__08
+    lda #__DOLLAR__00
     sta AUDV0
 Frame:
     lda #__DOLLAR__02
@@ -64,10 +60,12 @@ VBlankLines:
     bne VBlankLines
     lda #__DOLLAR__00
     sta VBLANK
-    lda #__DOLLAR__46
-    sta COLUBK
     ldx #__DOLLAR__C0
 VisibleLine:
+    txa
+    and #__DOLLAR__0E
+    ora #__DOLLAR__40
+    sta COLUBK
     sta WSYNC
     dex
     bne VisibleLine
@@ -126,7 +124,7 @@ Overscan:
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         window.statusBarColor = Color.rgb(12, 16, 24)
         window.navigationBarColor = Color.rgb(12, 16, 24)
         loadNativeEngines()
@@ -145,18 +143,17 @@ Overscan:
     private fun showEditorScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(12, 8, 12, 8)
+            setPadding(10, 8, 10, 8)
             setBackgroundColor(Color.rgb(12, 16, 24))
         }
         root.addView(TextView(this).apply {
-            text = "KIX ATARI STUDIO     /     6502 ASSEMBLY"
-            textSize = 17f
+            text = "KIX ATARI STUDIO  /  6502"
+            textSize = 16f
             typeface = Typeface.MONOSPACE
             setTextColor(Color.rgb(100, 210, 255))
             gravity = Gravity.CENTER_VERTICAL
-        }, LinearLayout.LayoutParams(-1, 42))
+        }, LinearLayout.LayoutParams(-1, 44))
 
-        val body = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         editor = EditText(this).apply {
             setText(sample)
             setTextColor(Color.rgb(225, 232, 242))
@@ -169,40 +166,41 @@ Overscan:
             setHorizontallyScrolling(true)
             isSingleLine = false
         }
-        body.addView(ScrollView(this).apply { addView(editor) }, LinearLayout.LayoutParams(0, -1, 7f))
+        root.addView(ScrollView(this).apply { addView(editor) },
+            LinearLayout.LayoutParams(-1, 0, 1f))
 
-        val side = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.TOP
-            setPadding(12, 0, 0, 0)
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
         }
-        side.addView(actionButton("BUILD + RUN", Color.rgb(0, 135, 190)) { buildRom() },
-            LinearLayout.LayoutParams(-1, 58))
-        side.addView(actionButton("LOAD SAMPLE", Color.rgb(42, 58, 78)) {
+        actions.addView(actionButton("BUILD + RUN", Color.rgb(0, 135, 190)) { buildRom() },
+            LinearLayout.LayoutParams(0, 52, 1.4f).apply { setMargins(2, 5, 2, 5) })
+        actions.addView(actionButton("SAMPLE", Color.rgb(42, 58, 78)) {
             editor.setText(sample)
-            log("Sample source loaded.")
-        }, LinearLayout.LayoutParams(-1, 48))
-        side.addView(actionButton("CLEAR EDITOR", Color.rgb(42, 58, 78)) {
+            log("Color-bar sample loaded. Audio is muted by default.")
+        }, LinearLayout.LayoutParams(0, 52, 1f).apply { setMargins(2, 5, 2, 5) })
+        actions.addView(actionButton("CLEAR", Color.rgb(42, 58, 78)) {
             editor.setText("")
-        }, LinearLayout.LayoutParams(-1, 48))
-        side.addView(TextView(this).apply {
+        }, LinearLayout.LayoutParams(0, 52, 0.8f).apply { setMargins(2, 5, 2, 5) })
+        root.addView(actions, LinearLayout.LayoutParams(-1, 58))
+
+        root.addView(TextView(this).apply {
             text = "BUILD CONSOLE"
-            textSize = 12f
+            textSize = 11f
             typeface = Typeface.MONOSPACE
             setTextColor(Color.rgb(100, 210, 255))
             gravity = Gravity.CENTER_VERTICAL
-        }, LinearLayout.LayoutParams(-1, 34))
+        }, LinearLayout.LayoutParams(-1, 24))
         console = TextView(this).apply {
             text = "Ready. Write 6502 Assembly, then press BUILD + RUN."
-            textSize = 11f
+            textSize = 10f
             typeface = Typeface.MONOSPACE
             setTextColor(Color.LTGRAY)
-            setPadding(9, 9, 9, 9)
+            setPadding(8, 6, 8, 6)
             setBackgroundColor(Color.rgb(20, 28, 41))
         }
-        side.addView(ScrollView(this).apply { addView(console) }, LinearLayout.LayoutParams(-1, 0, 1f))
-        body.addView(side, LinearLayout.LayoutParams(0, -1, 3f))
-        root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(ScrollView(this).apply { addView(console) },
+            LinearLayout.LayoutParams(-1, 86))
         setContentView(root)
     }
 
@@ -216,57 +214,57 @@ Overscan:
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        top.addView(actionButton("BACK TO EDITOR", Color.rgb(42, 58, 78)) { finish() },
-            LinearLayout.LayoutParams(-2, 42))
+        top.addView(actionButton("BACK", Color.rgb(42, 58, 78)) { finish() },
+            LinearLayout.LayoutParams(0, 42, 1f))
         top.addView(TextView(this).apply {
-            text = "  ATARI 2600  /  STELLA"
+            text = "ATARI 2600"
             textSize = 14f
             typeface = Typeface.MONOSPACE
             setTextColor(Color.rgb(100, 210, 255))
-            gravity = Gravity.CENTER_VERTICAL
-        }, LinearLayout.LayoutParams(0, 42, 1f))
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(0, 42, 1.5f))
         top.addView(actionButton("RESET", Color.rgb(42, 58, 78)) {
             try { stellaReset() } catch (e: Throwable) { log("RESET ERROR: " + e.message) }
-        }, LinearLayout.LayoutParams(-2, 42))
-        root.addView(top, LinearLayout.LayoutParams(-1, 44))
+        }, LinearLayout.LayoutParams(0, 42, 1f))
+        root.addView(top, LinearLayout.LayoutParams(-1, 46))
 
-        val playArea = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
         video = ImageView(this).apply {
             setBackgroundColor(Color.BLACK)
             scaleType = ImageView.ScaleType.FIT_CENTER
             adjustViewBounds = true
             contentDescription = "Atari 2600 game screen"
         }
-        playArea.addView(video, LinearLayout.LayoutParams(0, -1, 7f))
+        root.addView(video, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(4, 2, 4, 2)
+        }
+        val dpad = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(10, 4, 4, 4)
         }
-        val dpad = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
         val upRow = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        upRow.addView(controlButton("UP", RETRO_UP))
+        upRow.addView(controlButton("UP", RETRO_UP, 76, 42))
         val middleRow = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        middleRow.addView(controlButton("LEFT", RETRO_LEFT))
-        middleRow.addView(controlButton("DOWN", RETRO_DOWN))
-        middleRow.addView(controlButton("RIGHT", RETRO_RIGHT))
-        dpad.addView(upRow, LinearLayout.LayoutParams(-1, 58))
-        dpad.addView(middleRow, LinearLayout.LayoutParams(-1, 58))
-        controls.addView(dpad)
-        controls.addView(controlButton("FIRE", RETRO_B, 94, 68), LinearLayout.LayoutParams(-1, 76))
-        playArea.addView(controls, LinearLayout.LayoutParams(0, -1, 3f))
-        root.addView(playArea, LinearLayout.LayoutParams(-1, 0, 1f))
+        middleRow.addView(controlButton("LEFT", RETRO_LEFT, 76, 42))
+        middleRow.addView(controlButton("DOWN", RETRO_DOWN, 76, 42))
+        middleRow.addView(controlButton("RIGHT", RETRO_RIGHT, 76, 42))
+        dpad.addView(upRow)
+        dpad.addView(middleRow)
+        controls.addView(dpad, LinearLayout.LayoutParams(0, -1, 2f))
+        controls.addView(controlButton("FIRE", RETRO_B, 92, 72),
+            LinearLayout.LayoutParams(0, -1, 1f))
+        root.addView(controls, LinearLayout.LayoutParams(-1, 116))
 
         console = TextView(this).apply {
             text = "Starting Stella…"
             textSize = 10f
             typeface = Typeface.MONOSPACE
             setTextColor(Color.LTGRAY)
-            setPadding(5, 3, 5, 3)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(5, 2, 5, 2)
         }
         root.addView(console, LinearLayout.LayoutParams(-1, 24))
         setContentView(root)
