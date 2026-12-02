@@ -338,11 +338,12 @@ Overscan:
         val colors=intArrayOf(Color.rgb(86,170,255),Color.rgb(115,190,135),Color.rgb(220,170,95),Color.rgb(190,145,255),Color.rgb(120,130,145))
         e.getSpans(0,e.length,ForegroundColorSpan::class.java).forEach{e.removeSpan(it)}
         fun mark(r:Regex,c:Int){r.findAll(e).forEach{e.setSpan(ForegroundColorSpan(c),it.range.first,it.range.last+1,Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)}}
-        mark(Regex(";[^\n]*"),colors[4]); mark(Regex("\"[^\"]*\""),colors[2])
-        mark(Regex("(?m)^\s*[A-Za-z_][A-Za-z0-9_]*:"),colors[0])
-        mark(Regex("(?i)\b(ADC|AND|ASL|BCC|BCS|BEQ|BIT|BMI|BNE|BPL|BRK|BVC|BVS|CLC|CLD|CLI|CLV|CMP|CPX|CPY|DEC|DEX|DEY|EOR|INC|INX|INY|JMP|JSR|LDA|LDX|LDY|LSR|NOP|ORA|PHA|PHP|PLA|PLP|ROL|ROR|RTI|RTS|SBC|SEC|SED|SEI|STA|STX|STY|TAX|TAY|TSX|TXA|TXS|TYA)\b"),colors[0])
-        mark(Regex("(?i)\b(processor|include|org|rorg|rend|byte|word|ds|dc|equ|set|macro|endm|if|else|endif)\b|\.[A-Za-z]+"),colors[3])
-        mark(Regex("#?\$[0-9A-Fa-f]+|#%[01]+|#-?[0-9]+|\b[0-9]+\b"),colors[1])
+        mark(Regex(""";[^\n]*"""),colors[4])
+        mark(Regex(""""[^"]*""""),colors[2])
+        mark(Regex("""(?m)^\s*[A-Za-z_][A-Za-z0-9_]*:"""),colors[0])
+        mark(Regex("""(?i)\b(ADC|AND|ASL|BCC|BCS|BEQ|BIT|BMI|BNE|BPL|BRK|BVC|BVS|CLC|CLD|CLI|CLV|CMP|CPX|CPY|DEC|DEX|DEY|EOR|INC|INX|INY|JMP|JSR|LDA|LDX|LDY|LSR|NOP|ORA|PHA|PHP|PLA|PLP|ROL|ROR|RTI|RTS|SBC|SEC|SED|SEI|STA|STX|STY|TAX|TAY|TSX|TXA|TXS|TYA)\b"""),colors[0])
+        mark(Regex("""(?i)\b(processor|include|org|rorg|rend|byte|word|ds|dc|equ|set|macro|endm|if|else|endif)\b|\.[A-Za-z]+"""),colors[3])
+        mark(Regex("""#?\$[0-9A-Fa-f]+|#%[01]+|#-?[0-9]+|\b[0-9]+\b"""),colors[1])
     }
 
     private fun showSettings() {
@@ -373,7 +374,7 @@ ATARI 2600 + 6502 ASSEMBLY GUIDE
 PROGRAM STRUCTURE
 processor 6502       Select MOS 6502 CPU
 include "vcs.h"      Include Atari TIA/RIOT register labels
-ORG $F000            Place code in a 4 KB cartridge example
+ORG ${'000            Place code in a 4 KB cartridge example
 Label:               Named address for branch/jump
 .byte $00            Emit a byte; .word Label emits 16-bit address
 .ds 10               Reserve bytes in DASM
@@ -435,6 +436,438 @@ Cycle timing is essential for stable graphics.
 DASM TIPS
 Initialize stack/flags; keep branch targets in range.
 Use WSYNC for line timing and place reset vectors at $FFFC/$FFFE.
+Choose ROM size and bank-switching scheme to match cartridge.
+}F000            Place code in a 4 KB cartridge example
+Label:               Named address for branch/jump
+.byte ${'0            Emit a byte; .word Label emits 16-bit address
+.ds 10               Reserve bytes in DASM
+; comment            Comment to end of line
+
+ADDRESSING MODES
+Immediate LDA #$2A   Load literal value
+Zero page LDA $80    Read RAM address in zero page
+Absolute LDA $F000   Read full 16-bit address
+Indexed LDA $80,X    Add X/Y index to address
+Indirect JMP ($FFFC) Jump via pointer
+Relative BNE Loop    Branch relative to nearby code
+Accumulator ASL A    Operate directly on A
+
+CPU REGISTERS / FLAGS
+A accumulator; X,Y index registers; SP stack pointer.
+N negative, V overflow, B break, D decimal, I IRQ disable,
+Z zero, C carry. LDA/LDX/LDY load; STA/STX/STY store.
+TAX/TAY/TXA/TYA transfer; TSX/TXS stack transfer.
+PHA/PHP push; PLA/PLP pull. INX/INY/DEX/DEY modify indexes.
+
+6502 INSTRUCTIONS
+ADC add with carry; AND bitwise AND; ASL shift left.
+BCC/BCS branch on carry; BEQ/BNE branch on zero; BIT test bits.
+BMI/BPL branch on negative; BVC/BVS branch on overflow.
+BRK software interrupt. CLC/CLD/CLI/CLV clear flags.
+CMP/CPX/CPY compare; DEC/INC modify memory.
+DEX/DEY/INX/INY modify index registers.
+EOR exclusive OR; JMP jump; JSR call; RTS return; RTI interrupt return.
+LDA/LDX/LDY load; STA/STX/STY store; LSR shift right; NOP no operation.
+ORA bitwise OR; PHA/PHP push; PLA/PLP pull; ROL/ROR rotate.
+SBC subtract with carry; SEC/SED/SEI set flags.
+TAX/TAY/TSX/TXA/TXS/TYA transfer registers.
+
+TIA VIDEO / SOUND REGISTERS
+VSYNC frame sync; VBLANK blanking; WSYNC wait for scanline end.
+RSYNC reset horizontal sync; COLUBK background; COLUPF playfield.
+COLUP0/COLUP1 player colors; CTRLPF playfield options.
+PF0/PF1/PF2 playfield bitmap; GRP0/GRP1 player graphics.
+ENAM0/ENAM1 missiles; ENABL ball; NUSIZ0/NUSIZ1 size/copies.
+RESP0/RESP1 player horizontal position; REFP0/REFP1 reflection.
+AUDC0/AUDC1 sound control; AUDF0/AUDF1 frequency; AUDV0/AUDV1 volume.
+INPT0..INPT5 input pins.
+
+RIOT / MEMORY
+The console has 128 bytes of RAM at $80-$FF (mirrored).
+TIA controls graphics/audio; RIOT handles switches, joystick and timer.
+SWCHA joystick directions; SWCHB console switches; INTIM timer.
+Timer presets: TIM1T, TIM8T, TIM64T, TIM1024T.
+Cartridge banks vary: F8=8KB, F6=16KB, F4=32KB, etc.
+
+VIDEO TIMING
+NTSC is normally 262 scanlines/frame; PAL 312.
+One scanline is 76 CPU cycles. WSYNC aligns code to scanline.
+Frame: VSYNC, VBLANK, visible picture, overscan.
+No framebuffer: TIA output is generated by timed register writes.
+Cycle timing is essential for stable graphics.
+
+DASM TIPS
+Initialize stack/flags; keep branch targets in range.
+Use WSYNC for line timing and place reset vectors at $FFFC/$FFFE.
+Choose ROM size and bank-switching scheme to match cartridge.
+}00            Emit a byte; .word Label emits 16-bit address
+.ds 10               Reserve bytes in DASM
+; comment            Comment to end of line
+
+ADDRESSING MODES
+Immediate LDA #${'A   Load literal value
+Zero page LDA $80    Read RAM address in zero page
+Absolute LDA $F000   Read full 16-bit address
+Indexed LDA $80,X    Add X/Y index to address
+Indirect JMP ($FFFC) Jump via pointer
+Relative BNE Loop    Branch relative to nearby code
+Accumulator ASL A    Operate directly on A
+
+CPU REGISTERS / FLAGS
+A accumulator; X,Y index registers; SP stack pointer.
+N negative, V overflow, B break, D decimal, I IRQ disable,
+Z zero, C carry. LDA/LDX/LDY load; STA/STX/STY store.
+TAX/TAY/TXA/TYA transfer; TSX/TXS stack transfer.
+PHA/PHP push; PLA/PLP pull. INX/INY/DEX/DEY modify indexes.
+
+6502 INSTRUCTIONS
+ADC add with carry; AND bitwise AND; ASL shift left.
+BCC/BCS branch on carry; BEQ/BNE branch on zero; BIT test bits.
+BMI/BPL branch on negative; BVC/BVS branch on overflow.
+BRK software interrupt. CLC/CLD/CLI/CLV clear flags.
+CMP/CPX/CPY compare; DEC/INC modify memory.
+DEX/DEY/INX/INY modify index registers.
+EOR exclusive OR; JMP jump; JSR call; RTS return; RTI interrupt return.
+LDA/LDX/LDY load; STA/STX/STY store; LSR shift right; NOP no operation.
+ORA bitwise OR; PHA/PHP push; PLA/PLP pull; ROL/ROR rotate.
+SBC subtract with carry; SEC/SED/SEI set flags.
+TAX/TAY/TSX/TXA/TXS/TYA transfer registers.
+
+TIA VIDEO / SOUND REGISTERS
+VSYNC frame sync; VBLANK blanking; WSYNC wait for scanline end.
+RSYNC reset horizontal sync; COLUBK background; COLUPF playfield.
+COLUP0/COLUP1 player colors; CTRLPF playfield options.
+PF0/PF1/PF2 playfield bitmap; GRP0/GRP1 player graphics.
+ENAM0/ENAM1 missiles; ENABL ball; NUSIZ0/NUSIZ1 size/copies.
+RESP0/RESP1 player horizontal position; REFP0/REFP1 reflection.
+AUDC0/AUDC1 sound control; AUDF0/AUDF1 frequency; AUDV0/AUDV1 volume.
+INPT0..INPT5 input pins.
+
+RIOT / MEMORY
+The console has 128 bytes of RAM at $80-$FF (mirrored).
+TIA controls graphics/audio; RIOT handles switches, joystick and timer.
+SWCHA joystick directions; SWCHB console switches; INTIM timer.
+Timer presets: TIM1T, TIM8T, TIM64T, TIM1024T.
+Cartridge banks vary: F8=8KB, F6=16KB, F4=32KB, etc.
+
+VIDEO TIMING
+NTSC is normally 262 scanlines/frame; PAL 312.
+One scanline is 76 CPU cycles. WSYNC aligns code to scanline.
+Frame: VSYNC, VBLANK, visible picture, overscan.
+No framebuffer: TIA output is generated by timed register writes.
+Cycle timing is essential for stable graphics.
+
+DASM TIPS
+Initialize stack/flags; keep branch targets in range.
+Use WSYNC for line timing and place reset vectors at $FFFC/$FFFE.
+Choose ROM size and bank-switching scheme to match cartridge.
+}2A   Load literal value
+Zero page LDA ${'0    Read RAM address in zero page
+Absolute LDA $F000   Read full 16-bit address
+Indexed LDA $80,X    Add X/Y index to address
+Indirect JMP ($FFFC) Jump via pointer
+Relative BNE Loop    Branch relative to nearby code
+Accumulator ASL A    Operate directly on A
+
+CPU REGISTERS / FLAGS
+A accumulator; X,Y index registers; SP stack pointer.
+N negative, V overflow, B break, D decimal, I IRQ disable,
+Z zero, C carry. LDA/LDX/LDY load; STA/STX/STY store.
+TAX/TAY/TXA/TYA transfer; TSX/TXS stack transfer.
+PHA/PHP push; PLA/PLP pull. INX/INY/DEX/DEY modify indexes.
+
+6502 INSTRUCTIONS
+ADC add with carry; AND bitwise AND; ASL shift left.
+BCC/BCS branch on carry; BEQ/BNE branch on zero; BIT test bits.
+BMI/BPL branch on negative; BVC/BVS branch on overflow.
+BRK software interrupt. CLC/CLD/CLI/CLV clear flags.
+CMP/CPX/CPY compare; DEC/INC modify memory.
+DEX/DEY/INX/INY modify index registers.
+EOR exclusive OR; JMP jump; JSR call; RTS return; RTI interrupt return.
+LDA/LDX/LDY load; STA/STX/STY store; LSR shift right; NOP no operation.
+ORA bitwise OR; PHA/PHP push; PLA/PLP pull; ROL/ROR rotate.
+SBC subtract with carry; SEC/SED/SEI set flags.
+TAX/TAY/TSX/TXA/TXS/TYA transfer registers.
+
+TIA VIDEO / SOUND REGISTERS
+VSYNC frame sync; VBLANK blanking; WSYNC wait for scanline end.
+RSYNC reset horizontal sync; COLUBK background; COLUPF playfield.
+COLUP0/COLUP1 player colors; CTRLPF playfield options.
+PF0/PF1/PF2 playfield bitmap; GRP0/GRP1 player graphics.
+ENAM0/ENAM1 missiles; ENABL ball; NUSIZ0/NUSIZ1 size/copies.
+RESP0/RESP1 player horizontal position; REFP0/REFP1 reflection.
+AUDC0/AUDC1 sound control; AUDF0/AUDF1 frequency; AUDV0/AUDV1 volume.
+INPT0..INPT5 input pins.
+
+RIOT / MEMORY
+The console has 128 bytes of RAM at $80-$FF (mirrored).
+TIA controls graphics/audio; RIOT handles switches, joystick and timer.
+SWCHA joystick directions; SWCHB console switches; INTIM timer.
+Timer presets: TIM1T, TIM8T, TIM64T, TIM1024T.
+Cartridge banks vary: F8=8KB, F6=16KB, F4=32KB, etc.
+
+VIDEO TIMING
+NTSC is normally 262 scanlines/frame; PAL 312.
+One scanline is 76 CPU cycles. WSYNC aligns code to scanline.
+Frame: VSYNC, VBLANK, visible picture, overscan.
+No framebuffer: TIA output is generated by timed register writes.
+Cycle timing is essential for stable graphics.
+
+DASM TIPS
+Initialize stack/flags; keep branch targets in range.
+Use WSYNC for line timing and place reset vectors at $FFFC/$FFFE.
+Choose ROM size and bank-switching scheme to match cartridge.
+}80    Read RAM address in zero page
+Absolute LDA ${'000   Read full 16-bit address
+Indexed LDA $80,X    Add X/Y index to address
+Indirect JMP ($FFFC) Jump via pointer
+Relative BNE Loop    Branch relative to nearby code
+Accumulator ASL A    Operate directly on A
+
+CPU REGISTERS / FLAGS
+A accumulator; X,Y index registers; SP stack pointer.
+N negative, V overflow, B break, D decimal, I IRQ disable,
+Z zero, C carry. LDA/LDX/LDY load; STA/STX/STY store.
+TAX/TAY/TXA/TYA transfer; TSX/TXS stack transfer.
+PHA/PHP push; PLA/PLP pull. INX/INY/DEX/DEY modify indexes.
+
+6502 INSTRUCTIONS
+ADC add with carry; AND bitwise AND; ASL shift left.
+BCC/BCS branch on carry; BEQ/BNE branch on zero; BIT test bits.
+BMI/BPL branch on negative; BVC/BVS branch on overflow.
+BRK software interrupt. CLC/CLD/CLI/CLV clear flags.
+CMP/CPX/CPY compare; DEC/INC modify memory.
+DEX/DEY/INX/INY modify index registers.
+EOR exclusive OR; JMP jump; JSR call; RTS return; RTI interrupt return.
+LDA/LDX/LDY load; STA/STX/STY store; LSR shift right; NOP no operation.
+ORA bitwise OR; PHA/PHP push; PLA/PLP pull; ROL/ROR rotate.
+SBC subtract with carry; SEC/SED/SEI set flags.
+TAX/TAY/TSX/TXA/TXS/TYA transfer registers.
+
+TIA VIDEO / SOUND REGISTERS
+VSYNC frame sync; VBLANK blanking; WSYNC wait for scanline end.
+RSYNC reset horizontal sync; COLUBK background; COLUPF playfield.
+COLUP0/COLUP1 player colors; CTRLPF playfield options.
+PF0/PF1/PF2 playfield bitmap; GRP0/GRP1 player graphics.
+ENAM0/ENAM1 missiles; ENABL ball; NUSIZ0/NUSIZ1 size/copies.
+RESP0/RESP1 player horizontal position; REFP0/REFP1 reflection.
+AUDC0/AUDC1 sound control; AUDF0/AUDF1 frequency; AUDV0/AUDV1 volume.
+INPT0..INPT5 input pins.
+
+RIOT / MEMORY
+The console has 128 bytes of RAM at $80-$FF (mirrored).
+TIA controls graphics/audio; RIOT handles switches, joystick and timer.
+SWCHA joystick directions; SWCHB console switches; INTIM timer.
+Timer presets: TIM1T, TIM8T, TIM64T, TIM1024T.
+Cartridge banks vary: F8=8KB, F6=16KB, F4=32KB, etc.
+
+VIDEO TIMING
+NTSC is normally 262 scanlines/frame; PAL 312.
+One scanline is 76 CPU cycles. WSYNC aligns code to scanline.
+Frame: VSYNC, VBLANK, visible picture, overscan.
+No framebuffer: TIA output is generated by timed register writes.
+Cycle timing is essential for stable graphics.
+
+DASM TIPS
+Initialize stack/flags; keep branch targets in range.
+Use WSYNC for line timing and place reset vectors at $FFFC/$FFFE.
+Choose ROM size and bank-switching scheme to match cartridge.
+}F000   Read full 16-bit address
+Indexed LDA ${'0,X    Add X/Y index to address
+Indirect JMP ($FFFC) Jump via pointer
+Relative BNE Loop    Branch relative to nearby code
+Accumulator ASL A    Operate directly on A
+
+CPU REGISTERS / FLAGS
+A accumulator; X,Y index registers; SP stack pointer.
+N negative, V overflow, B break, D decimal, I IRQ disable,
+Z zero, C carry. LDA/LDX/LDY load; STA/STX/STY store.
+TAX/TAY/TXA/TYA transfer; TSX/TXS stack transfer.
+PHA/PHP push; PLA/PLP pull. INX/INY/DEX/DEY modify indexes.
+
+6502 INSTRUCTIONS
+ADC add with carry; AND bitwise AND; ASL shift left.
+BCC/BCS branch on carry; BEQ/BNE branch on zero; BIT test bits.
+BMI/BPL branch on negative; BVC/BVS branch on overflow.
+BRK software interrupt. CLC/CLD/CLI/CLV clear flags.
+CMP/CPX/CPY compare; DEC/INC modify memory.
+DEX/DEY/INX/INY modify index registers.
+EOR exclusive OR; JMP jump; JSR call; RTS return; RTI interrupt return.
+LDA/LDX/LDY load; STA/STX/STY store; LSR shift right; NOP no operation.
+ORA bitwise OR; PHA/PHP push; PLA/PLP pull; ROL/ROR rotate.
+SBC subtract with carry; SEC/SED/SEI set flags.
+TAX/TAY/TSX/TXA/TXS/TYA transfer registers.
+
+TIA VIDEO / SOUND REGISTERS
+VSYNC frame sync; VBLANK blanking; WSYNC wait for scanline end.
+RSYNC reset horizontal sync; COLUBK background; COLUPF playfield.
+COLUP0/COLUP1 player colors; CTRLPF playfield options.
+PF0/PF1/PF2 playfield bitmap; GRP0/GRP1 player graphics.
+ENAM0/ENAM1 missiles; ENABL ball; NUSIZ0/NUSIZ1 size/copies.
+RESP0/RESP1 player horizontal position; REFP0/REFP1 reflection.
+AUDC0/AUDC1 sound control; AUDF0/AUDF1 frequency; AUDV0/AUDV1 volume.
+INPT0..INPT5 input pins.
+
+RIOT / MEMORY
+The console has 128 bytes of RAM at $80-$FF (mirrored).
+TIA controls graphics/audio; RIOT handles switches, joystick and timer.
+SWCHA joystick directions; SWCHB console switches; INTIM timer.
+Timer presets: TIM1T, TIM8T, TIM64T, TIM1024T.
+Cartridge banks vary: F8=8KB, F6=16KB, F4=32KB, etc.
+
+VIDEO TIMING
+NTSC is normally 262 scanlines/frame; PAL 312.
+One scanline is 76 CPU cycles. WSYNC aligns code to scanline.
+Frame: VSYNC, VBLANK, visible picture, overscan.
+No framebuffer: TIA output is generated by timed register writes.
+Cycle timing is essential for stable graphics.
+
+DASM TIPS
+Initialize stack/flags; keep branch targets in range.
+Use WSYNC for line timing and place reset vectors at $FFFC/$FFFE.
+Choose ROM size and bank-switching scheme to match cartridge.
+}80,X    Add X/Y index to address
+Indirect JMP (${'FFC) Jump via pointer
+Relative BNE Loop    Branch relative to nearby code
+Accumulator ASL A    Operate directly on A
+
+CPU REGISTERS / FLAGS
+A accumulator; X,Y index registers; SP stack pointer.
+N negative, V overflow, B break, D decimal, I IRQ disable,
+Z zero, C carry. LDA/LDX/LDY load; STA/STX/STY store.
+TAX/TAY/TXA/TYA transfer; TSX/TXS stack transfer.
+PHA/PHP push; PLA/PLP pull. INX/INY/DEX/DEY modify indexes.
+
+6502 INSTRUCTIONS
+ADC add with carry; AND bitwise AND; ASL shift left.
+BCC/BCS branch on carry; BEQ/BNE branch on zero; BIT test bits.
+BMI/BPL branch on negative; BVC/BVS branch on overflow.
+BRK software interrupt. CLC/CLD/CLI/CLV clear flags.
+CMP/CPX/CPY compare; DEC/INC modify memory.
+DEX/DEY/INX/INY modify index registers.
+EOR exclusive OR; JMP jump; JSR call; RTS return; RTI interrupt return.
+LDA/LDX/LDY load; STA/STX/STY store; LSR shift right; NOP no operation.
+ORA bitwise OR; PHA/PHP push; PLA/PLP pull; ROL/ROR rotate.
+SBC subtract with carry; SEC/SED/SEI set flags.
+TAX/TAY/TSX/TXA/TXS/TYA transfer registers.
+
+TIA VIDEO / SOUND REGISTERS
+VSYNC frame sync; VBLANK blanking; WSYNC wait for scanline end.
+RSYNC reset horizontal sync; COLUBK background; COLUPF playfield.
+COLUP0/COLUP1 player colors; CTRLPF playfield options.
+PF0/PF1/PF2 playfield bitmap; GRP0/GRP1 player graphics.
+ENAM0/ENAM1 missiles; ENABL ball; NUSIZ0/NUSIZ1 size/copies.
+RESP0/RESP1 player horizontal position; REFP0/REFP1 reflection.
+AUDC0/AUDC1 sound control; AUDF0/AUDF1 frequency; AUDV0/AUDV1 volume.
+INPT0..INPT5 input pins.
+
+RIOT / MEMORY
+The console has 128 bytes of RAM at $80-$FF (mirrored).
+TIA controls graphics/audio; RIOT handles switches, joystick and timer.
+SWCHA joystick directions; SWCHB console switches; INTIM timer.
+Timer presets: TIM1T, TIM8T, TIM64T, TIM1024T.
+Cartridge banks vary: F8=8KB, F6=16KB, F4=32KB, etc.
+
+VIDEO TIMING
+NTSC is normally 262 scanlines/frame; PAL 312.
+One scanline is 76 CPU cycles. WSYNC aligns code to scanline.
+Frame: VSYNC, VBLANK, visible picture, overscan.
+No framebuffer: TIA output is generated by timed register writes.
+Cycle timing is essential for stable graphics.
+
+DASM TIPS
+Initialize stack/flags; keep branch targets in range.
+Use WSYNC for line timing and place reset vectors at $FFFC/$FFFE.
+Choose ROM size and bank-switching scheme to match cartridge.
+}FFFC) Jump via pointer
+Relative BNE Loop    Branch relative to nearby code
+Accumulator ASL A    Operate directly on A
+
+CPU REGISTERS / FLAGS
+A accumulator; X,Y index registers; SP stack pointer.
+N negative, V overflow, B break, D decimal, I IRQ disable,
+Z zero, C carry. LDA/LDX/LDY load; STA/STX/STY store.
+TAX/TAY/TXA/TYA transfer; TSX/TXS stack transfer.
+PHA/PHP push; PLA/PLP pull. INX/INY/DEX/DEY modify indexes.
+
+6502 INSTRUCTIONS
+ADC add with carry; AND bitwise AND; ASL shift left.
+BCC/BCS branch on carry; BEQ/BNE branch on zero; BIT test bits.
+BMI/BPL branch on negative; BVC/BVS branch on overflow.
+BRK software interrupt. CLC/CLD/CLI/CLV clear flags.
+CMP/CPX/CPY compare; DEC/INC modify memory.
+DEX/DEY/INX/INY modify index registers.
+EOR exclusive OR; JMP jump; JSR call; RTS return; RTI interrupt return.
+LDA/LDX/LDY load; STA/STX/STY store; LSR shift right; NOP no operation.
+ORA bitwise OR; PHA/PHP push; PLA/PLP pull; ROL/ROR rotate.
+SBC subtract with carry; SEC/SED/SEI set flags.
+TAX/TAY/TSX/TXA/TXS/TYA transfer registers.
+
+TIA VIDEO / SOUND REGISTERS
+VSYNC frame sync; VBLANK blanking; WSYNC wait for scanline end.
+RSYNC reset horizontal sync; COLUBK background; COLUPF playfield.
+COLUP0/COLUP1 player colors; CTRLPF playfield options.
+PF0/PF1/PF2 playfield bitmap; GRP0/GRP1 player graphics.
+ENAM0/ENAM1 missiles; ENABL ball; NUSIZ0/NUSIZ1 size/copies.
+RESP0/RESP1 player horizontal position; REFP0/REFP1 reflection.
+AUDC0/AUDC1 sound control; AUDF0/AUDF1 frequency; AUDV0/AUDV1 volume.
+INPT0..INPT5 input pins.
+
+RIOT / MEMORY
+The console has 128 bytes of RAM at ${'0-$FF (mirrored).
+TIA controls graphics/audio; RIOT handles switches, joystick and timer.
+SWCHA joystick directions; SWCHB console switches; INTIM timer.
+Timer presets: TIM1T, TIM8T, TIM64T, TIM1024T.
+Cartridge banks vary: F8=8KB, F6=16KB, F4=32KB, etc.
+
+VIDEO TIMING
+NTSC is normally 262 scanlines/frame; PAL 312.
+One scanline is 76 CPU cycles. WSYNC aligns code to scanline.
+Frame: VSYNC, VBLANK, visible picture, overscan.
+No framebuffer: TIA output is generated by timed register writes.
+Cycle timing is essential for stable graphics.
+
+DASM TIPS
+Initialize stack/flags; keep branch targets in range.
+Use WSYNC for line timing and place reset vectors at $FFFC/$FFFE.
+Choose ROM size and bank-switching scheme to match cartridge.
+}80-${'F (mirrored).
+TIA controls graphics/audio; RIOT handles switches, joystick and timer.
+SWCHA joystick directions; SWCHB console switches; INTIM timer.
+Timer presets: TIM1T, TIM8T, TIM64T, TIM1024T.
+Cartridge banks vary: F8=8KB, F6=16KB, F4=32KB, etc.
+
+VIDEO TIMING
+NTSC is normally 262 scanlines/frame; PAL 312.
+One scanline is 76 CPU cycles. WSYNC aligns code to scanline.
+Frame: VSYNC, VBLANK, visible picture, overscan.
+No framebuffer: TIA output is generated by timed register writes.
+Cycle timing is essential for stable graphics.
+
+DASM TIPS
+Initialize stack/flags; keep branch targets in range.
+Use WSYNC for line timing and place reset vectors at $FFFC/$FFFE.
+Choose ROM size and bank-switching scheme to match cartridge.
+}FF (mirrored).
+TIA controls graphics/audio; RIOT handles switches, joystick and timer.
+SWCHA joystick directions; SWCHB console switches; INTIM timer.
+Timer presets: TIM1T, TIM8T, TIM64T, TIM1024T.
+Cartridge banks vary: F8=8KB, F6=16KB, F4=32KB, etc.
+
+VIDEO TIMING
+NTSC is normally 262 scanlines/frame; PAL 312.
+One scanline is 76 CPU cycles. WSYNC aligns code to scanline.
+Frame: VSYNC, VBLANK, visible picture, overscan.
+No framebuffer: TIA output is generated by timed register writes.
+Cycle timing is essential for stable graphics.
+
+DASM TIPS
+Initialize stack/flags; keep branch targets in range.
+Use WSYNC for line timing and place reset vectors at ${'FFC/$FFFE.
+Choose ROM size and bank-switching scheme to match cartridge.
+}FFFC/${'FFE.
+Choose ROM size and bank-switching scheme to match cartridge.
+}FFFE.
 Choose ROM size and bank-switching scheme to match cartridge.
 """
         val body=TextView(this).apply{text=guide.trimIndent();textSize=13f;typeface=Typeface.MONOSPACE;setTextColor(Color.rgb(220,230,240));setPadding(18,14,18,14)}
