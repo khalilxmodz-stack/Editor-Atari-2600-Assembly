@@ -19,7 +19,7 @@ class MainActivity : Activity() {
 
     private val sample = """; KIX Atari Studio - DASM 6502
 processor 6502
-ORG ${'
+ORG ${'$'}F000
 Reset:
     sei
     cld
@@ -29,7 +29,7 @@ Reset:
     sta $09
 MainLoop:
     jmp MainLoop
-ORG ${'
+ORG ${'$'}FFFC
 .word Reset
 .word Reset
 """
