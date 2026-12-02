@@ -212,14 +212,22 @@ Java_com_kix_atari_MainActivity_stellaStart(JNIEnv *env, jobject, jstring core_p
     g_init();
     retro_system_info info{};
     g_get_system_info(&info);
-    retro_system_av_info av{};
-    g_get_system_av_info(&av);
-    g_sample_rate = static_cast<unsigned>(av.timing.sample_rate);
     g_set_controller(0, RETRO_DEVICE_JOYPAD);
     g_set_controller(1, RETRO_DEVICE_JOYPAD);
     retro_game_info game{};
     game.path = rom;
     const bool loaded = g_load_game(&game);
+    env->ReleaseStringUTFChars(rom_path, rom);
+    env->ReleaseStringUTFChars(system_path, system);
+    if (!loaded) {
+        g_deinit();
+        dlclose(g_handle); g_handle = nullptr;
+        return JNI_FALSE;
+    }
+    retro_system_av_info av{};
+    g_get_av_info(&av);
+    g_sample_rate = static_cast<unsigned>(av.timing.sample_rate);
+    return JNI_TRUE;
     env->ReleaseStringUTFChars(rom_path, rom);
     env->ReleaseStringUTFChars(system_path, system);
     if (!loaded) {
