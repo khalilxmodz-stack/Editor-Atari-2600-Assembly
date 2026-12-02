@@ -1,8 +1,8 @@
 ; KIX Atari Studio smoke-test cartridge
-processor 6502
-include "vcs.h"
+        processor 6502
+        include "vcs.h"
 
-ORG $F000
+        ORG $F000
 Reset:
     sei
     cld
@@ -13,6 +13,6 @@ Reset:
 Forever:
     jmp Forever
 
-ORG $FFFC
-.word Reset
-.word Reset
+        ORG $FFFC
+        .word Reset
+        .word Reset
