@@ -48,7 +48,7 @@ jobs:
       - name: Run the generated ROM in Stella and verify video and audio
         run: |
           make -C /tmp/stella2014 clean
-          make -C /tmp/stella2014 -j2 platform=unix
+          CFLAGS="-fPIC -std=gnu11" CXXFLAGS="-fPIC -std=gnu++11" make -C /tmp/stella2014 -j2 platform=unix
           g++ -std=c++17 -Iapp/src/main/cpp tools/stella_smoke.cpp -ldl -o /tmp/stella-smoke
           /tmp/stella-smoke /tmp/stella2014/stella2014_libretro.so /tmp/kix-hello.bin
       - name: Install Gradle 8.9
