@@ -168,7 +168,7 @@ Overscan:
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        requestedOrientation = if (this::class.java == MainActivity::class.java) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         window.statusBarColor = Color.rgb(12, 16, 24)
         window.navigationBarColor = Color.rgb(12, 16, 24)
         loadNativeEngines()
